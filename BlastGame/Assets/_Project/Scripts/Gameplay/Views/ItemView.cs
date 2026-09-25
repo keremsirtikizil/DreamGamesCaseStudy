@@ -1,3 +1,4 @@
+using DG.Tweening;
 using UnityEngine;
 
 namespace BlastGame.Gameplay
@@ -6,7 +7,13 @@ namespace BlastGame.Gameplay
     [RequireComponent(typeof(SpriteRenderer))]
     public class ItemView : MonoBehaviour
     {
+        public const float RemoveDuration = 0.15f;
+
+        private const float MinFallDuration = 0.12f;
+        private const float FallDurationPerCell = 0.06f;
+
         private SpriteRenderer _spriteRenderer;
+        private Vector3 _baseScale;
 
         public Item Item { get; private set; }
 
@@ -16,18 +23,59 @@ namespace BlastGame.Gameplay
         }
 
         /// <param name="width">How wide the item should be, in world units.</param>
-        /// <param name="sortingOrder">Higher numbers are drawn on top.</param>
-        public void Show(Item item, Sprite sprite, float width, int sortingOrder)
+        public void Show(Item item, Sprite sprite, float width)
         {
             Item = item;
             _spriteRenderer.sprite = sprite;
-            _spriteRenderer.sortingOrder = sortingOrder;
 
             // Scale the sprite so its width matches the cells it covers.
             float scale = width / sprite.bounds.size.x;
-            transform.localScale = new Vector3(scale, scale, 1f);
+            _baseScale = new Vector3(scale, scale, 1f);
+            transform.localScale = _baseScale;
 
+            UpdateSortingOrder();
             gameObject.name = $"{item.GetType().Name} {item.Position}";
+        }
+
+        /// <summary>Shows a new sprite (e.g. a cracked vase) with a small bump. Does nothing if the sprite is the same.</summary>
+        public void ChangeSprite(Sprite sprite)
+        {
+            if (sprite == _spriteRenderer.sprite)
+                return;
+
+            _spriteRenderer.sprite = sprite;
+            transform.DOComplete();
+            transform.DOPunchScale(_baseScale * 0.15f, 0.25f, 6, 0.5f);
+        }
+
+        /// <summary>Shrinks the item away, then deletes its GameObject.</summary>
+        public Tween PlayRemove()
+        {
+            transform.DOComplete();
+
+            return transform.DOScale(Vector3.zero, RemoveDuration)
+                .SetEase(Ease.InBack)
+                .OnComplete(() => Destroy(gameObject));
+        }
+
+        /// <summary>Falls to a new position, speeding up like gravity, then squashes a little on landing.</summary>
+        public Tween PlayFall(Vector3 targetLocalPosition, int cells)
+        {
+            UpdateSortingOrder();
+
+            float duration = MinFallDuration + FallDurationPerCell * cells;
+            Vector3 squash = new Vector3(_baseScale.x * 0.1f, -_baseScale.y * 0.1f, 0f);
+
+            Sequence sequence = DOTween.Sequence();
+            sequence.Append(transform.DOLocalMove(targetLocalPosition, duration).SetEase(Ease.InQuad));
+            sequence.Append(transform.DOPunchScale(squash, 0.2f, 4, 0.5f));
+            return sequence;
+        }
+
+        /// <summary>Higher rows are drawn on top, so each cube's 3D bottom edge overlaps the cube below it.</summary>
+        private void UpdateSortingOrder()
+        {
+            _spriteRenderer.sortingOrder = Item.Position.y;
         }
     }
 }
