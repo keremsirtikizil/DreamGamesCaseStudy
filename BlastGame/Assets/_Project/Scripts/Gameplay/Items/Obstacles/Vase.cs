@@ -9,7 +9,7 @@ namespace BlastGame.Gameplay
         }
 
         public override bool CanFall => true;
-
+        public bool IsCracked => Health < StartHealth;
         public override void TakeHit(DamageSource source)
         {
             // Blasts and explosions both damage a vase, but only once per source.

@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ee22b2fe7ab94222beaf5e9fa2630f4, type: 3}
+  m_Name: ItemSpriteCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::BlastGame.Gameplay.ItemSpriteCatalog
+  redCube: {fileID: 21300000, guid: 35bfd82191ebb4af584f22f16a0137fc, type: 3}
+  greenCube: {fileID: 21300000, guid: 8127187c8ae7b4a628eefb6676ad92c6, type: 3}
+  blueCube: {fileID: 21300000, guid: 49e16b7d843b34efebc4eb224aecc3fc, type: 3}
+  yellowCube: {fileID: 21300000, guid: 58a7280bb3dd84fdf92d8e9107c6d49c, type: 3}
+  horizontalRocket: {fileID: 21300000, guid: fa24135af0aa04c70a35fe78f36c3b23, type: 3}
+  verticalRocket: {fileID: 21300000, guid: 0f694c78de4d546e9824c42898ab5394, type: 3}
+  tnt: {fileID: 21300000, guid: 8172bd20815744cb7beed1ca7093cd02, type: 3}
+  stone: {fileID: 21300000, guid: d38987e146daf4a79a74d37a6b1bf40d, type: 3}
+  vase: {fileID: 21300000, guid: 6b4d953b5499e497aa4462f626b44038, type: 3}
+  crackedVase: {fileID: 21300000, guid: 770bc25b5952745daa66a33765a997e4, type: 3}
+  chaliceBoxClosed: {fileID: 21300000, guid: 252dcd007e753416ebd75e603d6ca5c2, type: 3}
+  chaliceBoxOpen: {fileID: 21300000, guid: a9b801c5ad2b54061bced22e37db4bbe, type: 3}
