@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using BlastGame.Core;
 using BlastGame.Levels;
 using UnityEngine;
@@ -9,6 +10,10 @@ namespace BlastGame.Gameplay
     {
         [SerializeField] private BoardView boardView;
         [SerializeField] private BoardInput boardInput;
+
+       
+        [Tooltip("Every special item a large cube group can turn into. Order doesn't matter.")]
+        [SerializeField] private List<SpecialItemRecipe> specialItemRecipes = new List<SpecialItemRecipe>();
 
         private LevelData _level;
         private Board _board;
@@ -27,11 +32,13 @@ namespace BlastGame.Gameplay
             }
 
             ItemFactory itemFactory = new ItemFactory(new System.Random());
+            SpecialItemRules specialItemRules = new SpecialItemRules(specialItemRecipes);
+
             BoardBuilder boardBuilder = new BoardBuilder(itemFactory);
             _board = boardBuilder.Build(_level);
-            _tapResolver = new TapResolver(_board, itemFactory);
+            _tapResolver = new TapResolver(_board, itemFactory, specialItemRules);
 
-            boardView.Build(_board);
+            boardView.Build(_board, specialItemRules);
             boardInput.CellTapped += OnCellTapped;
         }
 

@@ -8,9 +8,12 @@ namespace BlastGame.Gameplay
     public class ItemView : MonoBehaviour
     {
         public const float RemoveDuration = 0.15f;
+        public const float MergeDuration = 0.22f;   
+        public const float AppearDuration = 0.2f;   
 
         private const float MinFallDuration = 0.12f;
         private const float FallDurationPerCell = 0.06f;
+        private const int MergingSortingOrder = 1000; // merging cubes are drawn above everything else
 
         private SpriteRenderer _spriteRenderer;
         private Vector3 _baseScale;
@@ -37,6 +40,13 @@ namespace BlastGame.Gameplay
             gameObject.name = $"{item.GetType().Name} {item.Position}";
         }
 
+       
+        /// <summary>Swaps the sprite without any animation (used for hints, which change every turn).</summary>
+        public void SetSprite(Sprite sprite)
+        {
+            _spriteRenderer.sprite = sprite;
+        }
+
         /// <summary>Shows a new sprite (e.g. a cracked vase) with a small bump. Does nothing if the sprite is the same.</summary>
         public void ChangeSprite(Sprite sprite)
         {
@@ -56,6 +66,27 @@ namespace BlastGame.Gameplay
             return transform.DOScale(Vector3.zero, RemoveDuration)
                 .SetEase(Ease.InBack)
                 .OnComplete(() => Destroy(gameObject));
+        }
+
+        
+        /// <summary>Slides into the cell where a special item is being created, then deletes its GameObject.</summary>
+        public Tween PlayMergeInto(Vector3 targetLocalPosition)
+        {
+            transform.DOComplete();
+            _spriteRenderer.sortingOrder = MergingSortingOrder;
+
+            return transform.DOLocalMove(targetLocalPosition, MergeDuration)
+                .SetEase(Ease.InBack)
+                .OnComplete(() => Destroy(gameObject));
+        }
+
+        
+        /// <summary>Starts invisible and pops up to full size (used when a special item is created).</summary>
+        public Tween PlayAppear()
+        {
+            transform.localScale = Vector3.zero;
+
+            return transform.DOScale(_baseScale, AppearDuration).SetEase(Ease.OutBack);
         }
 
         /// <summary>Falls to a new position, speeding up like gravity, then squashes a little on landing.</summary>

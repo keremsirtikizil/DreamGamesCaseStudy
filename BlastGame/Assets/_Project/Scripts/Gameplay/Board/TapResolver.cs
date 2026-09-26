@@ -10,11 +10,13 @@ namespace BlastGame.Gameplay
 
         private readonly Board _board;
         private readonly ItemFactory _itemFactory;
+        private readonly SpecialItemRules _specialItemRules; 
 
-        public TapResolver(Board board, ItemFactory itemFactory)
+        public TapResolver(Board board, ItemFactory itemFactory, SpecialItemRules specialItemRules)
         {
             _board = board;
             _itemFactory = itemFactory;
+            _specialItemRules = specialItemRules; 
         }
 
         /// <summary>
@@ -24,8 +26,7 @@ namespace BlastGame.Gameplay
         public TurnResult Resolve(Vector2Int cell)
         {
             Cube tappedCube = _board.GetItem(cell) as Cube;
-
-            // Special items are handled in the next step; obstacles can't be tapped.
+            
             if (tappedCube == null)
                 return null;
 
@@ -39,9 +40,21 @@ namespace BlastGame.Gameplay
             HitNeighbours(group, result);
 
             for (int i = 0; i < group.Count; i++)
-            {
                 _board.Remove(group[i]);
-                result.Removed.Add(group[i]);
+
+            // a big enough group merges into a special item at the tapped cell; smaller groups just pop.
+            SpecialItemRecipe recipe = _specialItemRules.GetRecipe(group.Count);
+
+            if (recipe == null)
+            {
+                for (int i = 0; i < group.Count; i++)
+                    result.Removed.Add(group[i]);
+            }
+            else
+            {
+                SpecialItem special = _itemFactory.CreateSpecialItem(recipe);
+                _board.Place(special, cell);
+                result.SetMerge(group, special, cell);
             }
 
             result.Falls.AddRange(Gravity.ApplyGravity(_board));

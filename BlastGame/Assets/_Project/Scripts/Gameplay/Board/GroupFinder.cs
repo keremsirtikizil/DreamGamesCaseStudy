@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace BlastGame.Gameplay
 {
@@ -35,6 +36,30 @@ namespace BlastGame.Gameplay
             }
 
             return group;
+        }
+        /// <summary>Every cube group on the board. Each cube belongs to exactly one group.</summary>
+        public static List<List<Cube>> FindAllCubeGroups(Board board)
+        {
+            List<List<Cube>> groups = new List<List<Cube>>();
+            HashSet<Cube> alreadyGrouped = new HashSet<Cube>();
+
+            for (int y = 0; y < board.Height; y++)
+            {
+                for (int x = 0; x < board.Width; x++)
+                {
+                    if (!(board.GetItem(new Vector2Int(x, y)) is Cube cube) || alreadyGrouped.Contains(cube))
+                        continue;
+
+                    List<Cube> group = FindCubeGroup(board, cube);
+
+                    for (int i = 0; i < group.Count; i++)
+                        alreadyGrouped.Add(group[i]);
+
+                    groups.Add(group);
+                }
+            }
+
+            return groups;
         }
     }
 }

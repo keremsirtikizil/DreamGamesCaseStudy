@@ -333,6 +333,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BlastGame.Gameplay.LevelController
   boardView: {fileID: 1440493418}
   boardInput: {fileID: 564338151}
+  specialItemRecipes:
+  - {fileID: 11400000, guid: c7a445f60846f4177b76c72d1dbb4af8, type: 2}
+  - {fileID: 11400000, guid: 9cd882f28cc0e4e67bdffeb8c243bbc9, type: 2}
 --- !u!4 &564338150
 Transform:
   m_ObjectHideFlags: 0

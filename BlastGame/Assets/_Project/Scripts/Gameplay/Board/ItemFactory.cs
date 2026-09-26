@@ -2,7 +2,7 @@ using System;
 
 namespace BlastGame.Gameplay
 {
-    /// <summary>Creates board items from the codes used in the level files.</summary>
+    /// <summary>Creates board items from the codes used in the level files, and during play.</summary>
     public class ItemFactory
     {
         private static readonly CubeColor[] AllColors =
@@ -42,7 +42,7 @@ namespace BlastGame.Gameplay
                 case "v": return new Vase();
 
                 case "cbBL": return new ChaliceBox();
-                case "cbBR": 
+                case "cbBR":
                 case "cbTL":
                 case "cbTR":
                     return null;
@@ -52,11 +52,21 @@ namespace BlastGame.Gameplay
             }
         }
 
-        /// <summary>A cube of a random color. Also used later to refill the board from the top.</summary>
+        /// <summary>A cube of a random color. Also used to refill the board from the top.</summary>
         public Cube CreateRandomCube()
         {
             CubeColor color = AllColors[_random.Next(AllColors.Length)];
             return new Cube(color);
+        }
+
+        
+        /// <summary>Creates the special item a recipe describes, using this factory's random source.
+        /// Preferred this since the factory stays the only place where an item is created + everything uses same random source to preserve
+        /// randomness of the distribution across the game
+        /// </summary>
+        public SpecialItem CreateSpecialItem(SpecialItemRecipe recipe)
+        {
+            return recipe.Create(_random);
         }
     }
 }

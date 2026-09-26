@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 343116c2efa61433ba42988597f2c662, type: 3}
+  m_Name: RocketRecipe
+  m_EditorClassIdentifier: Assembly-CSharp::BlastGame.Gameplay.RocketRecipe
+  minGroupSize: 4
+  redHint: {fileID: 21300000, guid: f722940d674104892b7bd891bee836b8, type: 3}
+  greenHint: {fileID: 21300000, guid: 7a3c29bc59cde4f3eabe4b0baaec51a3, type: 3}
+  blueHint: {fileID: 21300000, guid: c084f0ef3a51a4b0eb0a114cec231b3a, type: 3}
+  yellowHint: {fileID: 21300000, guid: feb62c538615249b687ae707e788d00c, type: 3}
