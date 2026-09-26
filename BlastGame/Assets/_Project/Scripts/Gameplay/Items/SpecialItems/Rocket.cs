@@ -14,5 +14,13 @@ namespace BlastGame.Gameplay
         {
             Direction = direction;
         }
+
+        /// <summary>Two halves fly to both edges, so the rocket hits its whole row or column.</summary>
+        public override Explosion CreateExplosion(Board board)
+        {
+            Explosion explosion = new Explosion(board);
+            explosion.AddRocketLine(new RocketLine(Position, Direction));
+            return explosion;
+        }
     }
 }

@@ -25,6 +25,11 @@ namespace BlastGame.Gameplay
             _spriteRenderer = GetComponent<SpriteRenderer>();
         }
 
+        private void OnDestroy()
+        {
+            transform.DOKill();
+        }
+
         /// <param name="width">How wide the item should be, in world units.</param>
         public void Show(Item item, Sprite sprite, float width)
         {

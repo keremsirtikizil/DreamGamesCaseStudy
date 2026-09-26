@@ -3,39 +3,89 @@ using UnityEngine;
 
 namespace BlastGame.Gameplay
 {
-    /// <summary>Everything that changed on the board during one tap, in the order it should be animated.</summary>
+    /// <summary>Everything that changed on the board during one tap, for the view to animate.</summary>
     public class TurnResult
     {
-        /// <summary>Items taken off the board (a blasted group and destroyed obstacles).</summary>
-        public List<Item> Removed { get; } = new List<Item>();
+        private readonly List<Item> _removed = new List<Item>();
+        private readonly List<Item> _hit = new List<Item>();
+        private readonly List<SpecialItem> _comboMembers = new List<SpecialItem>();
+        private readonly List<RocketLine> _rocketLines = new List<RocketLine>();
+        private readonly List<Cube> _merged = new List<Cube>();
+        private readonly List<ItemMove> _falls = new List<ItemMove>();
+        private readonly List<ItemMove> _spawns = new List<ItemMove>();
 
-        /// <summary>Items that were hit but are still on the board (e.g. a vase that cracked).</summary>
-        public List<Item> Hit { get; } = new List<Item>();
+        public TurnResult(Vector2Int tappedCell)
+        {
+            TappedCell = tappedCell;
+        }
 
-        
-        /// <summary>Cubes that slide into MergeCell and turn into CreatedSpecial.</summary>
-        public List<Cube> Merged { get; } = new List<Cube>();
+        /// <summary>The cell the player tapped: explosions spread from here, and merges and combos gather here.</summary>
+        public Vector2Int TappedCell { get; }
 
-        
-        /// <summary>The special item created by the merge, or null if none was created.</summary>
+        /// <summary>Items taken off the board (blasted cubes, destroyed obstacles, exploded special items).</summary>
+        public IReadOnlyList<Item> Removed => _removed;
+
+        /// <summary>Items that were hit and are still on the board at the end of the turn (e.g. a cracked vase).</summary>
+        public IReadOnlyList<Item> Hit => _hit;
+
+        /// <summary>Special items that slid into the tapped cell and exploded together as a combo.</summary>
+        public IReadOnlyList<SpecialItem> ComboMembers => _comboMembers;
+
+        /// <summary>Every rocket that flew this turn (single rockets, chain reactions and combos).</summary>
+        public IReadOnlyList<RocketLine> RocketLines => _rocketLines;
+
+        /// <summary>Cubes that slid into the tapped cell and turned into CreatedSpecial.</summary>
+        public IReadOnlyList<Cube> Merged => _merged;
+
+        /// <summary>The special item created by a merge, or null if none was created.</summary>
         public SpecialItem CreatedSpecial { get; private set; }
 
-        
-        /// <summary>The tapped cell, where the merge happens and the special item appears.</summary>
-        public Vector2Int MergeCell { get; private set; }
+        public IReadOnlyList<ItemMove> Falls => _falls;
+        public IReadOnlyList<ItemMove> Spawns => _spawns;
 
-        /// <summary>Items that fell into empty cells.</summary>
-        public List<ItemMove> Falls { get; } = new List<ItemMove>();
+        public bool HasExplosion { get; private set; }
+        public bool IsCombo => _comboMembers.Count > 0;
 
-        /// <summary>New cubes that drop in from above the board.</summary>
-        public List<ItemMove> Spawns { get; } = new List<ItemMove>();
-
-        
-        public void SetMerge(List<Cube> cubes, SpecialItem createdSpecial, Vector2Int mergeCell)
+        public void AddRemoved(Item item)
         {
-            Merged.AddRange(cubes);
+            _removed.Add(item);
+
+            // An item destroyed later in the turn is no longer just "hit".
+            _hit.Remove(item);
+        }
+
+        public void AddHit(Item item)
+        {
+            // The same item can be hit by several cells of one explosion; record it once.
+            if (!_hit.Contains(item))
+                _hit.Add(item);
+        }
+
+        public void AddExplosion(Explosion explosion)
+        {
+            HasExplosion = true;
+            _rocketLines.AddRange(explosion.RocketLines);
+        }
+
+        public void SetCombo(IReadOnlyList<SpecialItem> members)
+        {
+            _comboMembers.AddRange(members);
+        }
+
+        public void SetMerge(IReadOnlyList<Cube> cubes, SpecialItem createdSpecial)
+        {
+            _merged.AddRange(cubes);
             CreatedSpecial = createdSpecial;
-            MergeCell = mergeCell;
+        }
+
+        public void AddFalls(IReadOnlyList<ItemMove> falls)
+        {
+            _falls.AddRange(falls);
+        }
+
+        public void AddSpawns(IReadOnlyList<ItemMove> spawns)
+        {
+            _spawns.AddRange(spawns);
         }
     }
 }

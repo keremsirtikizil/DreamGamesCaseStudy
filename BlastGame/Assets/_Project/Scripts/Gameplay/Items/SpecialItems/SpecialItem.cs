@@ -13,5 +13,8 @@ namespace BlastGame.Gameplay
             if (source.Type == DamageType.Explosion)
                 MarkDestroyed();
         }
+
+        /// <summary>Every special item must say what its explosion does.</summary>
+        public abstract Explosion CreateExplosion(Board board);
     }
 }

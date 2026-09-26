@@ -27,6 +27,13 @@ namespace BlastGame.Gameplay
         [SerializeField] private Sprite chaliceBoxClosed;
         [SerializeField] private Sprite chaliceBoxOpen;
 
+        
+        [Header("Rocket halves (flying apart when a rocket explodes)")]
+        [SerializeField] private Sprite rocketHalfLeft;
+        [SerializeField] private Sprite rocketHalfRight;
+        [SerializeField] private Sprite rocketHalfUp;
+        [SerializeField] private Sprite rocketHalfDown;
+
         public Sprite GetSprite(Item item)
         {
             switch (item)
@@ -39,6 +46,16 @@ namespace BlastGame.Gameplay
                 case ChaliceBox box: return box.IsDoorOpen ? chaliceBoxOpen : chaliceBoxClosed;
                 default: throw new ArgumentException($"No sprite for {item.GetType().Name}");
             }
+        }
+
+        
+        /// <summary>One flying half of a rocket. 'forward' = the right half (horizontal) or the top half (vertical).</summary>
+        public Sprite GetRocketHalf(RocketDirection direction, bool forward)
+        {
+            if (direction == RocketDirection.Horizontal)
+                return forward ? rocketHalfRight : rocketHalfLeft;
+
+            return forward ? rocketHalfUp : rocketHalfDown;
         }
 
         private Sprite GetCubeSprite(CubeColor color)

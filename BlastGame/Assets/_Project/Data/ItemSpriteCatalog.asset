@@ -24,3 +24,7 @@ MonoBehaviour:
   crackedVase: {fileID: 21300000, guid: 770bc25b5952745daa66a33765a997e4, type: 3}
   chaliceBoxClosed: {fileID: 21300000, guid: 252dcd007e753416ebd75e603d6ca5c2, type: 3}
   chaliceBoxOpen: {fileID: 21300000, guid: a9b801c5ad2b54061bced22e37db4bbe, type: 3}
+  rocketHalfLeft: {fileID: 21300000, guid: 3b21819be6e30473ebfe372c03fd9559, type: 3}
+  rocketHalfRight: {fileID: 21300000, guid: ded61b935ace4450fa29baa60a80d17a, type: 3}
+  rocketHalfUp: {fileID: 21300000, guid: 1c6c2741e5d564ae5aa54b00cebd8cda, type: 3}
+  rocketHalfDown: {fileID: 21300000, guid: 103f2c94795fc470b980447fdfc9add8, type: 3}
