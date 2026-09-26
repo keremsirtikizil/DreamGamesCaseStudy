@@ -12,6 +12,9 @@ namespace BlastGame.Gameplay
             Health = health;
         }
 
+        /// <summary>How much of the level goal this obstacle still represents. Most obstacles count as 1 until destroyed.</summary>
+        public virtual int GoalAmount => 1;
+
         /// <summary>
         /// True the first time a given source hits this obstacle, false for every
         /// later hit from the same blast or explosion.

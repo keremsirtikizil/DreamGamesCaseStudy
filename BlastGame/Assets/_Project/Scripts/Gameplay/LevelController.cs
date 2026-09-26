@@ -5,11 +5,12 @@ using UnityEngine;
 
 namespace BlastGame.Gameplay
 {
-    /// <summary>Runs the LevelScene: builds the board, then turns taps into moves and animations.</summary>
+    /// <summary>Runs the LevelScene: builds the level, turns taps into moves, and reacts when the level ends.</summary>
     public class LevelController : MonoBehaviour
     {
         [SerializeField] private BoardView boardView;
         [SerializeField] private BoardInput boardInput;
+        [SerializeField] private TopBarView topBar;
 
         [Tooltip("Every special item a large cube group can turn into. Order doesn't matter.")]
         [SerializeField] private List<SpecialItemRecipe> specialItemRecipes = new List<SpecialItemRecipe>();
@@ -17,6 +18,7 @@ namespace BlastGame.Gameplay
         private LevelData _level;
         private Board _board;
         private TapResolver _tapResolver;
+        private LevelSession _session;
         private bool _isAnimating;
 
         private void Start()
@@ -37,8 +39,10 @@ namespace BlastGame.Gameplay
             BoardBuilder boardBuilder = new BoardBuilder(itemFactory);
             _board = boardBuilder.Build(_level);
             _tapResolver = new TapResolver(_board, itemFactory, specialItemRules, comboRules);
+            _session = new LevelSession(_level.MoveCount, _board);
 
             boardView.Build(_board, specialItemRules);
+            topBar.Build(_session.Moves, _session.Goals);
             boardInput.CellTapped += OnCellTapped;
         }
 
@@ -60,14 +64,18 @@ namespace BlastGame.Gameplay
 
         private void OnCellTapped(Vector2Int cell)
         {
-            // Ignore taps until the previous turn has finished animating.
-            if (_isAnimating)
+            // Ignore taps while a turn is animating or after the level has ended.
+            if (_isAnimating || _session.IsOver)
                 return;
 
             TurnResult result = _tapResolver.Resolve(cell);
 
+            // Taps that do nothing don't cost a move.
             if (result == null)
                 return;
+
+            _session.SpendMove();
+            topBar.RefreshMoves();
 
             _isAnimating = true;
             boardView.PlayTurn(result, OnTurnAnimated);
@@ -76,6 +84,14 @@ namespace BlastGame.Gameplay
         private void OnTurnAnimated()
         {
             _isAnimating = false;
+
+            _session.EndTurn();
+            topBar.RefreshGoals();
+
+            if (_session.Outcome == LevelOutcome.Won)
+                Debug.Log($"Level {_level.LevelNumber} won!"); // Step 7: celebration, then back to MainScene
+            else if (_session.Outcome == LevelOutcome.Lost)
+                Debug.Log($"Level {_level.LevelNumber}: out of moves."); // Step 7: fail popup
         }
     }
 }

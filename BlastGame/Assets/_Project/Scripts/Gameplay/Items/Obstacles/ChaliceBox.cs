@@ -20,6 +20,9 @@ namespace BlastGame.Gameplay
         public bool IsDoorOpen => _doorHealth <= 0;
         public int ChalicesCollected => ChalicesToCollect - Health;
 
+        /// <summary>The goal is to collect all chalices, so each one left counts.</summary>
+        public override int GoalAmount => Health;
+
         public override void TakeHit(DamageSource source)
         {
             if (!IsDoorOpen)

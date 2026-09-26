@@ -27,7 +27,9 @@ namespace BlastGame.Gameplay
         [SerializeField] private Sprite chaliceBoxClosed;
         [SerializeField] private Sprite chaliceBoxOpen;
 
-        
+        [Header("Goal icons")]
+        [SerializeField] private Sprite chalice;
+
         [Header("Rocket halves (flying apart when a rocket explodes)")]
         [SerializeField] private Sprite rocketHalfLeft;
         [SerializeField] private Sprite rocketHalfRight;
@@ -48,7 +50,21 @@ namespace BlastGame.Gameplay
             }
         }
 
-        
+        /// <summary>The icon for an obstacle goal. The chalice box goal counts chalices, so it shows a chalice.</summary>
+        public Sprite GetGoalIcon(Type obstacleType)
+        {
+            if (obstacleType == typeof(ChaliceBox))
+                return chalice;
+
+            if (obstacleType == typeof(Vase))
+                return vase;
+
+            if (obstacleType == typeof(Stone))
+                return stone;
+
+            throw new ArgumentException($"No goal icon for {obstacleType.Name}");
+        }
+
         /// <summary>One flying half of a rocket. 'forward' = the right half (horizontal) or the top half (vertical).</summary>
         public Sprite GetRocketHalf(RocketDirection direction, bool forward)
         {
