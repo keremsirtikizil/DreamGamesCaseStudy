@@ -6,7 +6,7 @@ namespace BlastGame.Gameplay
 {
     /// <summary>
     /// The chalice box: once its door is open, the chalices still to collect stand on its two shelves.
-    /// Every chalice collected pops off with a spin, and when the last one is gone the box breaks.
+    /// Every chalice collected pops off from a random spot with a spin, and when the last one is gone the box breaks.
     /// </summary>
     public class ChaliceBoxView : ItemView
     {
@@ -20,14 +20,20 @@ namespace BlastGame.Gameplay
 
         [SerializeField] private Sprite chaliceSprite;
 
-        [Tooltip("Chalice size relative to its own sprite.")]
-        [SerializeField] private float chaliceScale = 0.55f;
+        [Tooltip("Size of the front (middle) chalice relative to its own sprite.")]
+        [SerializeField] private float chaliceScale = 0.95f;
 
-        [Tooltip("Horizontal distance between chalices on a shelf (box sprite units).")]
-        [SerializeField] private float chaliceSpacing = 0.46f;
+        [Tooltip("Horizontal distance between chalices on a shelf (box sprite units). Smaller than a chalice's width, so they overlap.")]
+        [SerializeField] private float chaliceSpacing = 0.42f;
 
-        [Tooltip("Height of the top-shelf and bottom-shelf chalices (box sprite units, 0 = box center).")]
-        [SerializeField] private Vector2 shelfHeights = new Vector2(0.47f, -0.77f);
+        [Tooltip("Where the front chalices stand on the top and bottom shelves (box sprite units, 0 = box center).")]
+        [SerializeField] private Vector2 shelfHeights = new Vector2(0.49f, -0.71f);
+
+        [Tooltip("How much smaller each chalice is per step away from the middle (it stands further back).")]
+        [SerializeField] private float depthShrink = 0.04f;
+
+        [Tooltip("How much higher each chalice sits per step away from the middle (further back on the shelf).")]
+        [SerializeField] private float depthRise = 0.03f;
 
         private readonly List<SpriteRenderer> _chalices = new List<SpriteRenderer>();
         private ChaliceBox _box;
@@ -65,25 +71,44 @@ namespace BlastGame.Gameplay
             return sequence;
         }
 
-        /// <summary>Places the chalices on the two shelves, 5 per shelf.</summary>
+        /// <summary>
+        /// Places the chalices on the two shelves, 5 per shelf, overlapping like a display:
+        /// the middle one in front, each one further out a little smaller, higher and behind its neighbour.
+        /// </summary>
         private void CreateChalices(int count)
         {
+            float middleColumn = (ChalicesPerShelf - 1) * 0.5f;
+            float fullHeight = chaliceSprite.bounds.size.y * chaliceScale;
+
             for (int i = 0; i < count; i++)
             {
                 int shelf = i / ChalicesPerShelf;
                 int column = i % ChalicesPerShelf;
-                float x = (column - (ChalicesPerShelf - 1) * 0.5f) * chaliceSpacing;
-                float y = shelf == 0 ? shelfHeights.x : shelfHeights.y;
+
+                // 0 for the middle chalice, 1 next to it, 2 at the ends.
+                int depth = Mathf.RoundToInt(Mathf.Abs(column - middleColumn));
+
+                float scale = chaliceScale * (1f - depth * depthShrink);
+                float height = chaliceSprite.bounds.size.y * scale;
+                float shelfY = shelf == 0 ? shelfHeights.x : shelfHeights.y;
+
+                // Smaller chalices are moved down by half the size difference so their feet stay on the shelf,
+                // then up a little because they stand further back.
+                float x = (column - middleColumn) * chaliceSpacing;
+                float y = shelfY - (fullHeight - height) * 0.5f + depth * depthRise;
 
                 GameObject chalice = new GameObject("Chalice");
                 chalice.transform.SetParent(transform, false);
                 chalice.transform.localPosition = new Vector3(x, y, 0f);
-                chalice.transform.localScale = new Vector3(chaliceScale, chaliceScale, 1f);
+                chalice.transform.localScale = new Vector3(scale, scale, 1f);
 
                 SpriteRenderer chaliceRenderer = chalice.AddComponent<SpriteRenderer>();
                 chaliceRenderer.sprite = chaliceSprite;
-                chaliceRenderer.sortingOrder = MainRenderer.sortingOrder + 1; // just above the box
                 chaliceRenderer.maskInteraction = MainRenderer.maskInteraction;
+
+                // Above the box; the middle chalice on top, the outer ones behind their neighbours.
+                chaliceRenderer.sortingOrder = MainRenderer.sortingOrder + 1 + (ChalicesPerShelf / 2 - depth);
+
                 _chalices.Add(chaliceRenderer);
             }
         }
@@ -95,21 +120,21 @@ namespace BlastGame.Gameplay
                 _chalices[i].enabled = _box.IsDoorOpen;
 
             while (_chalices.Count > _box.Health)
-                PopLastChalice();
+                PopRandomChalice();
         }
 
         private void PopAllChalices()
         {
             while (_chalices.Count > 0)
-                PopLastChalice();
+                PopRandomChalice();
         }
 
-        /// <summary>The last chalice on the shelves hops up, spins and falls away.</summary>
-        private void PopLastChalice()
+        /// <summary>A random chalice from the shelves hops up, spins and falls away.</summary>
+        private void PopRandomChalice()
         {
-            int last = _chalices.Count - 1;
-            SpriteRenderer chalice = _chalices[last];
-            _chalices.RemoveAt(last);
+            int index = Random.Range(0, _chalices.Count);
+            SpriteRenderer chalice = _chalices[index];
+            _chalices.RemoveAt(index);
 
             // Move it out of the box (keeping its place on screen), so it survives the box being destroyed.
             Transform chaliceTransform = chalice.transform;
