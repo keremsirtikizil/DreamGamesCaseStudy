@@ -11,6 +11,8 @@ namespace BlastGame.Gameplay
         [SerializeField] private BoardView boardView;
         [SerializeField] private BoardInput boardInput;
         [SerializeField] private TopBarView topBar;
+        [SerializeField] private CelebrationView celebration; 
+        [SerializeField] private FailPopupView failPopup;     
 
         [Tooltip("Every special item a large cube group can turn into. Order doesn't matter.")]
         [SerializeField] private List<SpecialItemRecipe> specialItemRecipes = new List<SpecialItemRecipe>();
@@ -89,9 +91,23 @@ namespace BlastGame.Gameplay
             topBar.RefreshGoals();
 
             if (_session.Outcome == LevelOutcome.Won)
-                Debug.Log($"Level {_level.LevelNumber} won!"); // Step 7: celebration, then back to MainScene
+                OnLevelWon();
             else if (_session.Outcome == LevelOutcome.Lost)
-                Debug.Log($"Level {_level.LevelNumber}: out of moves."); // Step 7: fail popup
+                OnLevelLost();
+        }
+
+        
+        private void OnLevelWon()
+        {
+            // Save first, so the progress is kept even if the player quits during the celebration.
+            Services.Progress.CompleteCurrentLevel();
+            celebration.Play(SceneLoader.LoadMain);
+        }
+
+        
+        private void OnLevelLost()
+        {
+            failPopup.Show(_level.LevelNumber, SceneLoader.LoadLevel, SceneLoader.LoadMain);
         }
     }
 }
