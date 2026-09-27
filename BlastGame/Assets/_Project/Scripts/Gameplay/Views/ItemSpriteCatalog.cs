@@ -36,6 +36,19 @@ namespace BlastGame.Gameplay
         [SerializeField] private Sprite rocketHalfUp;
         [SerializeField] private Sprite rocketHalfDown;
 
+        // Default scales are tuned to the provided art: the chunk sprites are drawn at about 2x the item resolution,
+        // while the chalice box pieces are at the box's own resolution.
+        [Header("Break particles (fragments scattered when an item breaks)")]
+        [SerializeField] private ParticleSet redCubeParticles = new ParticleSet(0.15f, ParticleSpawnMode.RandomBurst);
+        [SerializeField] private ParticleSet greenCubeParticles = new ParticleSet(0.15f, ParticleSpawnMode.RandomBurst);
+        [SerializeField] private ParticleSet blueCubeParticles = new ParticleSet(0.15f, ParticleSpawnMode.RandomBurst);
+        [SerializeField] private ParticleSet yellowCubeParticles = new ParticleSet(0.15f, ParticleSpawnMode.RandomBurst);
+        [SerializeField] private ParticleSet vaseParticles = new ParticleSet(0.2f, ParticleSpawnMode.RandomBurst);
+        [SerializeField] private ParticleSet stoneParticles = new ParticleSet(0.28f, ParticleSpawnMode.RandomBurst);
+        [SerializeField] private ParticleSet chaliceBoxParticles = new ParticleSet(0.9f, ParticleSpawnMode.EachPieceOnce);
+        [SerializeField] private ParticleSet chaliceBoxDoorParticles = new ParticleSet(0.9f, ParticleSpawnMode.EachPieceOnce);
+        [SerializeField] private ParticleSet tntParticles = new ParticleSet(0.3f, ParticleSpawnMode.RandomBurst);
+
         public Sprite GetSprite(Item item)
         {
             switch (item)
@@ -47,6 +60,31 @@ namespace BlastGame.Gameplay
                 case Vase vaseItem: return vaseItem.IsCracked ? crackedVase : vase;
                 case ChaliceBox box: return box.IsDoorOpen ? chaliceBoxOpen : chaliceBoxClosed;
                 default: throw new ArgumentException($"No sprite for {item.GetType().Name}");
+            }
+        }
+
+        /// <summary>The fragments an item breaks into when it's removed from the board.</summary>
+        public ParticleSet GetBreakParticles(Item item)
+        {
+            switch (item)
+            {
+                case Cube cube: return GetCubeParticles(cube.Color);
+                case Vase _: return vaseParticles;
+                case Stone _: return stoneParticles;
+                case ChaliceBox _: return chaliceBoxParticles;
+                case Tnt _: return tntParticles;
+                default: return ParticleSet.None; // rockets: their halves already fly away
+            }
+        }
+
+        /// <summary>The fragments shown when an item is damaged and visibly changes (a vase cracks, a chalice box door opens).</summary>
+        public ParticleSet GetHitParticles(Item item)
+        {
+            switch (item)
+            {
+                case Vase _: return vaseParticles;
+                case ChaliceBox _: return chaliceBoxDoorParticles;
+                default: return ParticleSet.None;
             }
         }
 
@@ -83,6 +121,18 @@ namespace BlastGame.Gameplay
                 case CubeColor.Blue: return blueCube;
                 case CubeColor.Yellow: return yellowCube;
                 default: throw new ArgumentException($"No sprite for cube color {color}");
+            }
+        }
+
+        private ParticleSet GetCubeParticles(CubeColor color)
+        {
+            switch (color)
+            {
+                case CubeColor.Red: return redCubeParticles;
+                case CubeColor.Green: return greenCubeParticles;
+                case CubeColor.Blue: return blueCubeParticles;
+                case CubeColor.Yellow: return yellowCubeParticles;
+                default: return ParticleSet.None;
             }
         }
     }

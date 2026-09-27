@@ -6,17 +6,23 @@ using UnityEngine;
 namespace BlastGame.Gameplay
 {
     /// <summary>Draws a Board and animates the changes of each turn.</summary>
+    [RequireComponent(typeof(BreakEffectPlayer))]
     public class BoardView : MonoBehaviour
     {
         // Explosions spread outward from the tapped cell at this speed (seconds per cell).
         private const float ExplosionDelayPerCell = 0.05f;
         private const int EffectSortingOrder = 2000;
 
-        // Up to ~90 items can animate at once, each with its own sequence.
-        private const int TweenCapacity = 500;
+        // A big explosion can pop ~90 items, each scattering a few fragments with 4 tweens each.
+        private const int TweenCapacity = 2000;
         private const int SequenceCapacity = 250;
 
+        [Tooltip("The view used for any item that no special view below can show.")]
         [SerializeField] private ItemView itemViewPrefab;
+
+        [Tooltip("Views for items that need more than a sprite (e.g. the chalice box). The first one whose CanShow accepts an item is used.")]
+        [SerializeField] private List<ItemView> specialViewPrefabs = new List<ItemView>();
+
         [SerializeField] private ItemSpriteCatalog spriteCatalog;
         [SerializeField] private SpriteRenderer frame;
 
@@ -33,11 +39,15 @@ namespace BlastGame.Gameplay
         [SerializeField] private Vector2 maxSize = new Vector2(10.4f, 11f);
 
         private readonly Dictionary<Item, ItemView> _views = new Dictionary<Item, ItemView>();
+        private BreakEffectPlayer _breakEffects;
         private Board _board;
         private SpecialItemRules _specialItemRules;
 
         private void Awake()
         {
+            // The break effect player lives on the same GameObject (guaranteed by RequireComponent).
+            _breakEffects = GetComponent<BreakEffectPlayer>();
+
             // Reserve room up front so DOTween doesn't have to grow mid-game.
             DOTween.SetTweensCapacity(TweenCapacity, SequenceCapacity);
         }
@@ -94,7 +104,8 @@ namespace BlastGame.Gameplay
             Vector3 tappedPosition = GetLocalPosition(result.TappedCell, Vector2Int.one);
             float lastPopTime = 0f;
 
-            // 1. Items that were hit and survived show their new look when the explosion reaches them.
+            // 1. Items that were hit and survived react when the explosion reaches them.
+            //    If their look changed (a vase cracks, a chalice box door opens), a few fragments fly off.
             for (int i = 0; i < result.Hit.Count; i++)
             {
                 Item item = result.Hit[i];
@@ -102,14 +113,21 @@ namespace BlastGame.Gameplay
                 if (_views.TryGetValue(item, out ItemView view))
                 {
                     Sprite sprite = spriteCatalog.GetSprite(item);
-                    sequence.InsertCallback(GetPopDelay(item.Position, result), () => view.ChangeSprite(sprite));
+                    ParticleSet particles = spriteCatalog.GetHitParticles(item);
+                    Vector3 position = GetLocalPosition(item.Position, item.Size);
+
+                    sequence.InsertCallback(GetPopDelay(item.Position, result), () =>
+                    {
+                        if (view.OnHit(sprite))
+                            _breakEffects.Play(particles, position, item.Size);
+                    });
                 }
             }
 
             // 2. Combo: the special items slide into the tapped cell, then explode together.
             SlideInto(sequence, result.ComboMembers, tappedPosition);
 
-            // 3. Removed items pop. After an explosion they pop outward from the tapped cell.
+            // 3. Removed items pop and break into fragments. After an explosion they pop outward from the tapped cell.
             for (int i = 0; i < result.Removed.Count; i++)
             {
                 Item item = result.Removed[i];
@@ -117,7 +135,11 @@ namespace BlastGame.Gameplay
                 if (_views.TryGetValue(item, out ItemView view))
                 {
                     float delay = GetPopDelay(item.Position, result);
+                    ParticleSet particles = spriteCatalog.GetBreakParticles(item);
+                    Vector3 position = GetLocalPosition(item.Position, item.Size);
+
                     sequence.Insert(delay, view.PlayRemove());
+                    sequence.InsertCallback(delay, () => _breakEffects.Play(particles, position, item.Size));
                     lastPopTime = Mathf.Max(lastPopTime, delay);
                     _views.Remove(item);
                 }
@@ -268,11 +290,25 @@ namespace BlastGame.Gameplay
 
         private ItemView CreateView(Item item, Vector3 localPosition)
         {
-            ItemView view = Instantiate(itemViewPrefab, transform);
+            ItemView view = Instantiate(GetViewPrefab(item), transform);
             view.transform.localPosition = localPosition;
             view.Show(item, spriteCatalog.GetSprite(item), item.Size.x * cellSize.x);
             _views.Add(item, view);
             return view;
+        }
+
+        /// <summary>The first special view that says it can show this item, otherwise the plain item view.</summary>
+        private ItemView GetViewPrefab(Item item)
+        {
+            for (int i = 0; i < specialViewPrefabs.Count; i++)
+            {
+                ItemView prefab = specialViewPrefabs[i];
+
+                if (prefab != null && prefab.CanShow(item))
+                    return prefab;
+            }
+
+            return itemViewPrefab;
         }
 
         /// <summary>Stretches the mask sprite to cover exactly the frame.</summary>

@@ -3,35 +3,48 @@ using UnityEngine;
 
 namespace BlastGame.Gameplay
 {
-    /// <summary>The on-screen version of one board item.</summary>
+    /// <summary>The on-screen version of one board item. Subclasses can add item-specific visuals.</summary>
     [RequireComponent(typeof(SpriteRenderer))]
     public class ItemView : MonoBehaviour
     {
         public const float RemoveDuration = 0.15f;
-        public const float MergeDuration = 0.22f;   
-        public const float AppearDuration = 0.2f;   
+        public const float MergeDuration = 0.22f;
+        public const float AppearDuration = 0.2f;
 
         private const float MinFallDuration = 0.12f;
         private const float FallDurationPerCell = 0.06f;
-        private const int MergingSortingOrder = 1000; // merging cubes are drawn above everything else
+        private const int MergingSortingOrder = 1000; // merging items are drawn above everything else
 
         private SpriteRenderer _spriteRenderer;
         private Vector3 _baseScale;
 
         public Item Item { get; private set; }
 
-        private void Awake()
+        /// <summary>The item's own sprite renderer, for subclasses that draw extra sprites relative to it.</summary>
+        protected SpriteRenderer MainRenderer => _spriteRenderer;
+
+        protected virtual void Awake()
         {
             _spriteRenderer = GetComponent<SpriteRenderer>();
         }
 
-        private void OnDestroy()
+        protected virtual void OnDestroy()
         {
+            // Stop any animation still running on this item so it never touches a deleted object.
             transform.DOKill();
         }
 
+        /// <summary>
+        /// Whether this view is meant for the given item. The plain view can show anything;
+        /// specialised views override this so the board can pick the right prefab.
+        /// </summary>
+        public virtual bool CanShow(Item item)
+        {
+            return true;
+        }
+
         /// <param name="width">How wide the item should be, in world units.</param>
-        public void Show(Item item, Sprite sprite, float width)
+        public virtual void Show(Item item, Sprite sprite, float width)
         {
             Item = item;
             _spriteRenderer.sprite = sprite;
@@ -45,26 +58,29 @@ namespace BlastGame.Gameplay
             gameObject.name = $"{item.GetType().Name} {item.Position}";
         }
 
-       
         /// <summary>Swaps the sprite without any animation (used for hints, which change every turn).</summary>
         public void SetSprite(Sprite sprite)
         {
             _spriteRenderer.sprite = sprite;
         }
 
-        /// <summary>Shows a new sprite (e.g. a cracked vase) with a small bump. Does nothing if the sprite is the same.</summary>
-        public void ChangeSprite(Sprite sprite)
+        /// <summary>
+        /// Called when the item was hit and survived. 'newSprite' is how it should look now.
+        /// Returns true if its look changed (e.g. a vase cracked), shown with a small bump.
+        /// </summary>
+        public virtual bool OnHit(Sprite newSprite)
         {
-            if (sprite == _spriteRenderer.sprite)
-                return;
+            if (newSprite == _spriteRenderer.sprite)
+                return false;
 
-            _spriteRenderer.sprite = sprite;
+            _spriteRenderer.sprite = newSprite;
             transform.DOComplete();
             transform.DOPunchScale(_baseScale * 0.15f, 0.25f, 6, 0.5f);
+            return true;
         }
 
         /// <summary>Shrinks the item away, then deletes its GameObject.</summary>
-        public Tween PlayRemove()
+        public virtual Tween PlayRemove()
         {
             transform.DOComplete();
 
@@ -73,8 +89,7 @@ namespace BlastGame.Gameplay
                 .OnComplete(() => Destroy(gameObject));
         }
 
-        
-        /// <summary>Slides into the cell where a special item is being created, then deletes its GameObject.</summary>
+        /// <summary>Slides into the cell where items gather (a merge or a combo), then deletes its GameObject.</summary>
         public Tween PlayMergeInto(Vector3 targetLocalPosition)
         {
             transform.DOComplete();
@@ -85,7 +100,6 @@ namespace BlastGame.Gameplay
                 .OnComplete(() => Destroy(gameObject));
         }
 
-        
         /// <summary>Starts invisible and pops up to full size (used when a special item is created).</summary>
         public Tween PlayAppear()
         {
