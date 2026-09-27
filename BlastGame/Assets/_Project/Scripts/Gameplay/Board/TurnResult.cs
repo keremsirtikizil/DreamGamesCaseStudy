@@ -9,7 +9,7 @@ namespace BlastGame.Gameplay
         private readonly List<Item> _removed = new List<Item>();
         private readonly List<Item> _hit = new List<Item>();
         private readonly List<SpecialItem> _comboMembers = new List<SpecialItem>();
-        private readonly List<RocketLine> _rocketLines = new List<RocketLine>();
+        private readonly List<RocketLaunch> _rocketLaunches = new List<RocketLaunch>();
         private readonly List<Cube> _merged = new List<Cube>();
         private readonly List<ItemMove> _falls = new List<ItemMove>();
         private readonly List<ItemMove> _spawns = new List<ItemMove>();
@@ -31,8 +31,8 @@ namespace BlastGame.Gameplay
         /// <summary>Special items that slid into the tapped cell and exploded together as a combo.</summary>
         public IReadOnlyList<SpecialItem> ComboMembers => _comboMembers;
 
-        /// <summary>Every rocket that flew this turn (single rockets, chain reactions and combos).</summary>
-        public IReadOnlyList<RocketLine> RocketLines => _rocketLines;
+        /// <summary>Every rocket that flew this turn (single rockets, chain reactions and combos), with the explosion it came from.</summary>
+        public IReadOnlyList<RocketLaunch> RocketLaunches => _rocketLaunches;
 
         /// <summary>Cubes that slid into the tapped cell and turned into CreatedSpecial.</summary>
         public IReadOnlyList<Cube> Merged => _merged;
@@ -61,10 +61,13 @@ namespace BlastGame.Gameplay
                 _hit.Add(item);
         }
 
-        public void AddExplosion(Explosion explosion)
+        /// <summary>Records an explosion that went off at 'origin' (a special item's cell, or the tapped cell for a combo).</summary>
+        public void AddExplosion(Explosion explosion, Vector2Int origin)
         {
             HasExplosion = true;
-            _rocketLines.AddRange(explosion.RocketLines);
+
+            for (int i = 0; i < explosion.RocketLines.Count; i++)
+                _rocketLaunches.Add(new RocketLaunch(explosion.RocketLines[i], origin));
         }
 
         public void SetCombo(IReadOnlyList<SpecialItem> members)

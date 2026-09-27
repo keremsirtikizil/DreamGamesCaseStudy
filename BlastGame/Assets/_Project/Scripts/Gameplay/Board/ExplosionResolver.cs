@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace BlastGame.Gameplay
 {
@@ -25,8 +26,8 @@ namespace BlastGame.Gameplay
         }
 
         /// <summary>
-        /// Adjacent special items tapped together: they are removed and replaced by one combined explosion.
-        /// Their own explosions are ignored; special items the combo reaches still go off normally.
+        /// Adjacent special items tapped together: they are removed and replaced by one combined explosion,
+        /// centered on the tapped cell. Their own explosions are ignored; special items the combo reaches still go off.
         /// </summary>
         public void DetonateCombo(IReadOnlyList<SpecialItem> group, Explosion comboExplosion, TurnResult result)
         {
@@ -36,7 +37,7 @@ namespace BlastGame.Gameplay
             result.SetCombo(group);
 
             Queue<SpecialItem> toExplode = new Queue<SpecialItem>();
-            Apply(comboExplosion, toExplode, result);
+            Apply(comboExplosion, result.TappedCell, toExplode, result);
             ExplodeQueued(toExplode, result);
         }
 
@@ -46,14 +47,14 @@ namespace BlastGame.Gameplay
             while (toExplode.Count > 0)
             {
                 SpecialItem exploding = toExplode.Dequeue();
-                Apply(exploding.CreateExplosion(_board), toExplode, result);
+                Apply(exploding.CreateExplosion(_board), exploding.Position, toExplode, result);
             }
         }
 
-        /// <summary>Hits every cell of the explosion. Destroyed special items are queued to explode next.</summary>
-        private void Apply(Explosion explosion, Queue<SpecialItem> toExplode, TurnResult result)
+        /// <summary>Hits every cell of an explosion that went off at 'origin'. Destroyed special items are queued to explode next.</summary>
+        private void Apply(Explosion explosion, Vector2Int origin, Queue<SpecialItem> toExplode, TurnResult result)
         {
-            result.AddExplosion(explosion);
+            result.AddExplosion(explosion, origin);
 
             // One damage source per explosion: a vase hit by two different explosions takes two damages.
             DamageSource source = new DamageSource(DamageType.Explosion);
