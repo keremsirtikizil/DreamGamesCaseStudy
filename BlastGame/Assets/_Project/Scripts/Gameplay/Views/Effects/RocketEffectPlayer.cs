@@ -18,7 +18,7 @@ namespace BlastGame.Gameplay
         // Flames and stars come out of the back end of the rocket half.
         private const float TailOffset = HalfSizeInCells * 0.5f;
 
-        // The trail texture: opaque along its middle, fading out toward the top and bottom edges.
+        // The trail texture: brightest along its middle, fading toward the top and bottom edges and toward its back end.
         // Higher sharpness = a thinner bright part.
         private const int GlowTextureSize = 32;
         private const float GlowSharpness = 4f;
@@ -40,8 +40,9 @@ namespace BlastGame.Gameplay
         [SerializeField] private Color trailCoreColor = new Color(1f, 1f, 0.75f, 1f);
         [SerializeField] private float trailCoreWidth = 0.22f;
 
-        [Tooltip("How long the trail takes to fade after its rocket has left the board (seconds).")]
-        [SerializeField] private float trailFadeDuration = 0.25f;
+        [Tooltip("How long each part of the trail stays after the rocket has passed (seconds). The oldest part disappears first, " +
+                 "so this also sets the trail's length.")]
+        [SerializeField] private float trailLifetime = 0.25f;
 
         [Tooltip("How many times per cell the rocket leaves a flame puff and stars behind.")]
         [SerializeField] private int emitsPerCell = 2;
@@ -63,7 +64,7 @@ namespace BlastGame.Gameplay
         [SerializeField] private int starsPerEmit = 2;
 
         [Tooltip("Star size in cells (min, max).")]
-        [SerializeField] private Vector2 starSize = new Vector2(0.15f, 0.3f);
+        [SerializeField] private Vector2 starSize = new Vector2(0.1f, 0.2f);
 
         [Tooltip("How far from the trail's middle line a star can appear, in cells.")]
         [SerializeField] private float starSpread = 0.3f;
@@ -100,14 +101,13 @@ namespace BlastGame.Gameplay
 
             float halfScale = HalfSizeInCells * cellWidth / halfSprite.bounds.size.x;
             SpriteRenderer half = CreateMaskedSprite(halfSprite, transform, from, halfScale, BoardSortingOrders.RocketHalves, Color.white);
-            Transform trail = CreateTrail(from, forward, cellWidth);
+            GameObject halfObject = half.gameObject;
 
-            Sequence flight = DOTween.Sequence().SetLink(half.gameObject);
+            // The rocket half flies at a steady speed, leaving flames and stars behind it at even steps,
+            // and is removed once it has left the board.
+            Sequence flight = DOTween.Sequence().SetLink(halfObject);
             flight.Insert(0f, half.transform.DOLocalMove(to, duration).SetEase(Ease.Linear));
-            flight.Insert(0f, DOVirtual.Float(0f, distance, duration, length => StretchTrail(trail, from, forward, length))
-                .SetEase(Ease.Linear));
 
-            // Flames and stars are left behind at even steps along the way, from the back of the rocket.
             int emitCount = Mathf.CeilToInt(distance / cellWidth * emitsPerCell);
 
             for (int i = 0; i < emitCount; i++)
@@ -117,11 +117,30 @@ namespace BlastGame.Gameplay
                 flight.InsertCallback(duration * progress, () => EmitFlameAndStars(tail, forward, cellWidth));
             }
 
-            flight.OnComplete(() =>
-            {
-                Destroy(half.gameObject);
-                FadeOutTrail(trail);
-            });
+            flight.OnComplete(() => Destroy(halfObject));
+
+            PlayTrail(from, forward, distance, duration, cellWidth);
+        }
+
+        /// <summary>
+        /// The trail's front follows the rocket, and its back follows the same path 'trailLifetime' seconds later:
+        /// the part left first disappears first, and the trail is gone shortly after the rocket.
+        /// </summary>
+        private void PlayTrail(Vector3 start, Vector3 forward, float distance, float flightDuration, float cellWidth)
+        {
+            Transform trail = CreateTrail(start, forward, cellWidth);
+            GameObject trailObject = trail.gameObject;
+            float trailDuration = flightDuration + trailLifetime;
+
+            DOVirtual.Float(0f, trailDuration, trailDuration, elapsed =>
+                {
+                    float front = distance * Mathf.Clamp01(elapsed / flightDuration);
+                    float back = distance * Mathf.Clamp01((elapsed - trailLifetime) / flightDuration);
+                    StretchTrail(trail, start, forward, back, front);
+                })
+                .SetEase(Ease.Linear)
+                .SetLink(trailObject)
+                .OnComplete(() => Destroy(trailObject));
         }
 
         /// <summary>
@@ -150,26 +169,11 @@ namespace BlastGame.Gameplay
             strip.transform.localScale = new Vector3(1f, width, 1f);
         }
 
-        /// <summary>The trail reaches from the launch point to the rocket half's centre (the half covers its end).</summary>
-        private static void StretchTrail(Transform trail, Vector3 start, Vector3 forward, float length)
+        /// <summary>Lays the trail along the flight path, from 'back' to 'front' (distances from the launch point).</summary>
+        private static void StretchTrail(Transform trail, Vector3 start, Vector3 forward, float back, float front)
         {
-            trail.localPosition = start + forward * (length * 0.5f);
-            trail.localScale = new Vector3(length, 1f, 1f);
-        }
-
-        /// <summary>After the rocket has gone, the trail gets thinner and fades away.</summary>
-        private void FadeOutTrail(Transform trail)
-        {
-            Sequence fade = DOTween.Sequence().SetLink(trail.gameObject);
-            fade.Insert(0f, trail.DOScaleY(0f, trailFadeDuration).SetEase(Ease.InQuad));
-
-            for (int i = 0; i < trail.childCount; i++)
-            {
-                SpriteRenderer strip = trail.GetChild(i).GetComponent<SpriteRenderer>();
-                fade.Insert(0f, strip.DOFade(0f, trailFadeDuration));
-            }
-
-            fade.OnComplete(() => Destroy(trail.gameObject));
+            trail.localPosition = start + forward * ((back + front) * 0.5f);
+            trail.localScale = new Vector3(front - back, 1f, 1f);
         }
 
         private void EmitFlameAndStars(Vector3 tail, Vector3 forward, float cellWidth)
@@ -230,7 +234,10 @@ namespace BlastGame.Gameplay
             return spriteRenderer;
         }
 
-        /// <summary>A white square texture: opaque along its middle row, fading smoothly toward the top and bottom edges.</summary>
+        /// <summary>
+        /// A white square texture for the trail: brightest along its middle row, fading smoothly toward the top and bottom
+        /// edges, and toward its left side, which is the trail's back end (the trail's right side is under the rocket).
+        /// </summary>
         private static Texture2D CreateGlowTexture()
         {
             Texture2D texture = new Texture2D(GlowTextureSize, GlowTextureSize, TextureFormat.RGBA32, false);
@@ -241,10 +248,14 @@ namespace BlastGame.Gameplay
             {
                 // -1 at the bottom edge, 0 in the middle, 1 at the top edge.
                 float offset = (y + 0.5f) / GlowTextureSize * 2f - 1f;
-                float alpha = Mathf.Exp(-offset * offset * GlowSharpness);
+                float across = Mathf.Exp(-offset * offset * GlowSharpness);
 
                 for (int x = 0; x < GlowTextureSize; x++)
-                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                {
+                    // 0 at the back end, 1 at the front, with a soft start and finish.
+                    float along = Mathf.SmoothStep(0f, 1f, (x + 0.5f) / GlowTextureSize);
+                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, across * along));
+                }
             }
 
             texture.Apply();
