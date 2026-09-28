@@ -11,12 +11,15 @@ namespace BlastGame.Gameplay
     public class ChaliceBoxView : ItemView
     {
         private const int ChalicesPerShelf = 5;
-        private const int PoppedSortingOrder = 3000;
         private const float PopHeight = 0.9f;
         private const float PopUpDuration = 0.22f;
         private const float PopFallDuration = 0.45f;
         private const float PopFallDistance = 2.5f;
         private const float PopSideways = 0.6f;
+
+        // A popped chalice spins one to two full turns, in a random direction (degrees).
+        private const float MinPopSpin = 360f;
+        private const float MaxPopSpin = 720f;
 
         [SerializeField] private Sprite chaliceSprite;
 
@@ -140,13 +143,13 @@ namespace BlastGame.Gameplay
             Transform chaliceTransform = chalice.transform;
             chaliceTransform.SetParent(transform.parent, true);
             chalice.enabled = true;
-            chalice.sortingOrder = PoppedSortingOrder;
+            chalice.sortingOrder = BoardSortingOrders.PoppedChalices;
 
             GameObject chaliceObject = chalice.gameObject;
             Vector3 start = chaliceTransform.localPosition;
             float totalDuration = PopUpDuration + PopFallDuration;
             float sideways = Random.Range(-PopSideways, PopSideways);
-            float spin = (Random.value < 0.5f ? -1f : 1f) * Random.Range(360f, 720f);
+            float spin = (Random.value < 0.5f ? -1f : 1f) * Random.Range(MinPopSpin, MaxPopSpin);
 
             Sequence sequence = DOTween.Sequence().SetLink(chaliceObject);
             sequence.Append(chaliceTransform.DOLocalMoveY(start.y + PopHeight, PopUpDuration).SetEase(Ease.OutQuad));

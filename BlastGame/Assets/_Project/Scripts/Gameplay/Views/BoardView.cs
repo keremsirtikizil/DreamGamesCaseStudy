@@ -7,17 +7,18 @@ namespace BlastGame.Gameplay
 {
     /// <summary>Draws a Board and animates the changes of each turn.</summary>
     [RequireComponent(typeof(BreakEffectPlayer))]
+    [RequireComponent(typeof(RocketEffectPlayer))]
     public class BoardView : MonoBehaviour
     {
-        // Explosions travel at this speed: seconds per cell.
+        // Rockets and blasts travel at this speed: seconds per cell.
         private const float ExplosionDelayPerCell = 0.05f;
 
-        // Flying rocket halves are drawn above the break fragments (2500), so debris never covers a rocket.
-        private const int RocketHalfSortingOrder = 2800;
+        private const float HalfCell = 0.5f;
 
-        // A big explosion can pop ~90 items, each scattering a few fragments with 4 tweens each.
-        private const int TweenCapacity = 2000;
-        private const int SequenceCapacity = 250;
+        // A big turn can pop ~90 items (a few fragments each, 4 tweens per fragment)
+        // while up to a dozen rocket halves leave flames and stars behind.
+        private const int TweenCapacity = 4000;
+        private const int SequenceCapacity = 400;
 
         [Tooltip("The view used for any item that no special view below can show.")]
         [SerializeField] private ItemView itemViewPrefab;
@@ -42,13 +43,15 @@ namespace BlastGame.Gameplay
 
         private readonly Dictionary<Item, ItemView> _views = new Dictionary<Item, ItemView>();
         private BreakEffectPlayer _breakEffects;
+        private RocketEffectPlayer _rocketEffects;
         private Board _board;
         private SpecialItemRules _specialItemRules;
 
         private void Awake()
         {
-            // The break effect player lives on the same GameObject (guaranteed by RequireComponent).
+            // Both effect players live on the same GameObject (guaranteed by RequireComponent).
             _breakEffects = GetComponent<BreakEffectPlayer>();
+            _rocketEffects = GetComponent<RocketEffectPlayer>();
 
             // Reserve room up front so DOTween doesn't have to grow mid-game.
             DOTween.SetTweensCapacity(TweenCapacity, SequenceCapacity);
@@ -102,11 +105,15 @@ namespace BlastGame.Gameplay
         /// <summary>Animates everything that happened in one turn, then calls onComplete.</summary>
         public void PlayTurn(TurnResult result, Action onComplete)
         {
-            Sequence sequence = DOTween.Sequence();
+            Sequence sequence = DOTween.Sequence().SetLink(gameObject);
             Vector3 tappedPosition = GetLocalPosition(result.TappedCell, Vector2Int.one);
+
+            // When every cell is reached. A combo only goes off once its special items have slid together.
+            float firstExplosionTime = result.IsCombo ? ItemView.MergeDuration : 0f;
+            ExplosionTimeline timeline = new ExplosionTimeline(result.Explosions, firstExplosionTime, ExplosionDelayPerCell);
             float lastPopTime = 0f;
 
-            // 1. Items that were hit and survived react when the explosion reaches them.
+            // 1. Items that were hit and survived react the moment the explosion reaches them.
             //    If their look changed (a vase cracks, a chalice box door opens), a few fragments fly off.
             for (int i = 0; i < result.Hit.Count; i++)
             {
@@ -114,11 +121,13 @@ namespace BlastGame.Gameplay
 
                 if (_views.TryGetValue(item, out ItemView view))
                 {
+                    // Where it was when it got hit: it may fall to another cell later this turn.
+                    Vector2Int cell = GetCellBeforeFalls(item, result);
                     Sprite sprite = spriteCatalog.GetSprite(item);
                     ParticleSet particles = spriteCatalog.GetHitParticles(item);
-                    Vector3 position = GetLocalPosition(item.Position, item.Size);
+                    Vector3 position = GetLocalPosition(cell, item.Size);
 
-                    sequence.InsertCallback(GetPopDelay(item.Position, result), () =>
+                    sequence.InsertCallback(timeline.GetReachTime(cell, item.Size), () =>
                     {
                         if (view.OnHit(sprite))
                             _breakEffects.Play(particles, position, item.Size);
@@ -129,14 +138,14 @@ namespace BlastGame.Gameplay
             // 2. Combo: the special items slide into the tapped cell, then explode together.
             SlideInto(sequence, result.ComboMembers, tappedPosition);
 
-            // 3. Removed items pop and break into fragments at the moment the explosion reaches them.
+            // 3. Removed items pop and break into fragments the moment the explosion reaches them.
             for (int i = 0; i < result.Removed.Count; i++)
             {
                 Item item = result.Removed[i];
 
                 if (_views.TryGetValue(item, out ItemView view))
                 {
-                    float delay = GetPopDelay(item.Position, result);
+                    float delay = timeline.GetReachTime(item.Position, item.Size);
                     ParticleSet particles = spriteCatalog.GetBreakParticles(item);
                     Vector3 position = GetLocalPosition(item.Position, item.Size);
 
@@ -147,11 +156,14 @@ namespace BlastGame.Gameplay
                 }
             }
 
-            // 4. Every rocket that flew sends its two halves apart. Rockets from the same explosion launch together.
-            for (int i = 0; i < result.RocketLaunches.Count; i++)
+            // 4. Every explosion fires its rockets the moment it goes off (a caught rocket fires when it's touched).
+            for (int i = 0; i < result.Explosions.Count; i++)
             {
-                RocketLaunch launch = result.RocketLaunches[i];
-                LaunchRocketHalves(sequence, launch.Line, GetLaunchTime(launch, result));
+                Explosion explosion = result.Explosions[i].Explosion;
+                float launchTime = timeline.GetStartTime(explosion);
+
+                for (int j = 0; j < explosion.RocketLines.Count; j++)
+                    LaunchRocket(sequence, explosion.RocketLines[j], launchTime);
             }
 
             float fallStartTime = lastPopTime + ItemView.RemoveDuration;
@@ -201,104 +213,45 @@ namespace BlastGame.Gameplay
             }
         }
 
-        /// <summary>
-        /// When something at 'cell' should pop. A normal blast pops everything at once.
-        /// After an explosion, a cell on a rocket's path pops when that rocket reaches it (the earliest one, if several cross it);
-        /// any other cell (e.g. in a TNT area) pops as the explosion spreads outward from the tapped cell.
-        /// </summary>
-        private float GetPopDelay(Vector2Int cell, TurnResult result)
+        /// <summary>The cell an item was in before this turn's falls (a hit item may fall afterwards).</summary>
+        private static Vector2Int GetCellBeforeFalls(Item item, TurnResult result)
         {
-            if (!result.HasExplosion)
-                return 0f;
-
-            float earliestRocket = float.MaxValue;
-
-            for (int i = 0; i < result.RocketLaunches.Count; i++)
+            for (int i = 0; i < result.Falls.Count; i++)
             {
-                RocketLaunch launch = result.RocketLaunches[i];
-
-                if (!IsOnLine(cell, launch.Line))
-                    continue;
-
-                float arrival = GetLaunchTime(launch, result) + DistanceAlongLine(cell, launch.Line) * ExplosionDelayPerCell;
-                earliestRocket = Mathf.Min(earliestRocket, arrival);
+                if (result.Falls[i].Item == item)
+                    return result.Falls[i].From;
             }
 
-            if (earliestRocket < float.MaxValue)
-                return earliestRocket;
-
-            return GetExplosionStartTime(result) + ManhattanDistance(cell, result.TappedCell) * ExplosionDelayPerCell;
+            return item.Position;
         }
 
-        /// <summary>When a rocket takes off: when the explosion that fired it reaches its origin.</summary>
-        private float GetLaunchTime(RocketLaunch launch, TurnResult result)
-        {
-            return GetExplosionStartTime(result) + ManhattanDistance(launch.Origin, result.TappedCell) * ExplosionDelayPerCell;
-        }
-
-        /// <summary>A combo only starts once its special items have slid together.</summary>
-        private static float GetExplosionStartTime(TurnResult result)
-        {
-            return result.IsCombo ? ItemView.MergeDuration : 0f;
-        }
-
-        private static bool IsOnLine(Vector2Int cell, RocketLine line)
-        {
-            return line.Direction == RocketDirection.Horizontal ? cell.y == line.Start.y : cell.x == line.Start.x;
-        }
-
-        private static int DistanceAlongLine(Vector2Int cell, RocketLine line)
-        {
-            return line.Direction == RocketDirection.Horizontal
-                ? Mathf.Abs(cell.x - line.Start.x)
-                : Mathf.Abs(cell.y - line.Start.y);
-        }
-
-        private static int ManhattanDistance(Vector2Int a, Vector2Int b)
-        {
-            return Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y);
-        }
-
-        /// <summary>A rocket's two halves fly apart from its start cell, one cell per ExplosionDelayPerCell.</summary>
-        private void LaunchRocketHalves(Sequence sequence, RocketLine line, float startTime)
+        /// <summary>
+        /// A rocket splits into two halves that fly apart from its start cell at one cell per ExplosionDelayPerCell,
+        /// each until it has completely left the board.
+        /// </summary>
+        private void LaunchRocket(Sequence sequence, RocketLine line, float startTime)
         {
             bool horizontal = line.Direction == RocketDirection.Horizontal;
-            Vector3 forward = horizontal ? Vector3.right : Vector3.up;
-            int cellsToTravel = horizontal ? _board.Width : _board.Height;
-            float distance = cellsToTravel * (horizontal ? cellSize.x : cellSize.y);
-            float duration = cellsToTravel * ExplosionDelayPerCell;
+            int boardLength = horizontal ? _board.Width : _board.Height;
+            int startIndex = horizontal ? line.Start.x : line.Start.y;
+            Vector3 cellStep = horizontal ? new Vector3(cellSize.x, 0f, 0f) : new Vector3(0f, cellSize.y, 0f);
+
+            // A half has fully left the board once its centre is half a rocket length past the board's edge.
+            float overshoot = RocketEffectPlayer.HalfSizeInCells * 0.5f;
+            float cellsForward = boardLength - startIndex - HalfCell + overshoot;
+            float cellsBackward = startIndex + HalfCell + overshoot;
+
             Vector3 start = GetLocalPosition(line.Start, Vector2Int.one);
-
-            LaunchRocketHalf(sequence, spriteCatalog.GetRocketHalf(line.Direction, true), start, start + forward * distance, startTime, duration);
-            LaunchRocketHalf(sequence, spriteCatalog.GetRocketHalf(line.Direction, false), start, start - forward * distance, startTime, duration);
+            LaunchRocketHalf(sequence, spriteCatalog.GetRocketHalf(line.Direction, true), start, cellStep, cellsForward, startTime);
+            LaunchRocketHalf(sequence, spriteCatalog.GetRocketHalf(line.Direction, false), start, -cellStep, cellsBackward, startTime);
         }
 
-        private void LaunchRocketHalf(Sequence sequence, Sprite sprite, Vector3 from, Vector3 to, float startTime, float duration)
+        private void LaunchRocketHalf(Sequence sequence, Sprite sprite, Vector3 from, Vector3 cellStep, float cells, float startTime)
         {
-            SpriteRenderer half = CreateRocketHalfSprite(sprite, from);
-            half.enabled = false; // hidden until its rocket goes off
+            Vector3 to = from + cellStep * cells;
+            float duration = cells * ExplosionDelayPerCell;
 
-            sequence.InsertCallback(startTime, () => half.enabled = true);
-            sequence.Insert(startTime, half.transform.DOLocalMove(to, duration)
-                .SetEase(Ease.Linear)
-                .OnComplete(() => Destroy(half.gameObject)));
-        }
-
-        /// <summary>A temporary rocket-half sprite, one cell wide, drawn above items and debris and clipped by the board mask.</summary>
-        private SpriteRenderer CreateRocketHalfSprite(Sprite sprite, Vector3 localPosition)
-        {
-            GameObject half = new GameObject(sprite.name);
-            half.transform.SetParent(transform, false);
-            half.transform.localPosition = localPosition;
-
-            float scale = cellSize.x / sprite.bounds.size.x;
-            half.transform.localScale = new Vector3(scale, scale, 1f);
-
-            SpriteRenderer spriteRenderer = half.AddComponent<SpriteRenderer>();
-            spriteRenderer.sprite = sprite;
-            spriteRenderer.sortingOrder = RocketHalfSortingOrder;
-            spriteRenderer.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
-            return spriteRenderer;
+            sequence.InsertCallback(startTime, () => _rocketEffects.Launch(sprite, from, to, duration, cellSize.x));
         }
 
         /// <summary>Shows a hint on every cube whose group is big enough to create a special item.</summary>

@@ -13,7 +13,19 @@ namespace BlastGame.Gameplay
 
         private const float MinFallDuration = 0.12f;
         private const float FallDurationPerCell = 0.06f;
-        private const int MergingSortingOrder = 1000; // merging items are drawn above everything else
+
+        // A small bump when a hit changes the item's look (e.g. a vase cracks), relative to its size.
+        private const float HitBumpSize = 0.15f;
+        private const float HitBumpDuration = 0.25f;
+        private const int HitBumpVibrato = 6;
+
+        // A small squash when a falling item lands, relative to its size.
+        private const float LandingSquashSize = 0.1f;
+        private const float LandingSquashDuration = 0.2f;
+        private const int LandingSquashVibrato = 4;
+
+        // How far a bump or squash springs back past the normal size (DOTween punch elasticity, 0 to 1).
+        private const float PunchElasticity = 0.5f;
 
         private SpriteRenderer _spriteRenderer;
         private Vector3 _baseScale;
@@ -75,17 +87,20 @@ namespace BlastGame.Gameplay
 
             _spriteRenderer.sprite = newSprite;
             transform.DOComplete();
-            transform.DOPunchScale(_baseScale * 0.15f, 0.25f, 6, 0.5f);
+            transform.DOPunchScale(_baseScale * HitBumpSize, HitBumpDuration, HitBumpVibrato, PunchElasticity);
             return true;
         }
 
-        /// <summary>Shrinks the item away, then deletes its GameObject.</summary>
+        /// <summary>
+        /// Shrinks the item away, then deletes its GameObject. The shrink is fastest at the start,
+        /// so the item visibly reacts the moment it's hit.
+        /// </summary>
         public virtual Tween PlayRemove()
         {
             transform.DOComplete();
 
             return transform.DOScale(Vector3.zero, RemoveDuration)
-                .SetEase(Ease.InBack)
+                .SetEase(Ease.OutQuad)
                 .OnComplete(() => Destroy(gameObject));
         }
 
@@ -93,7 +108,7 @@ namespace BlastGame.Gameplay
         public Tween PlayMergeInto(Vector3 targetLocalPosition)
         {
             transform.DOComplete();
-            _spriteRenderer.sortingOrder = MergingSortingOrder;
+            _spriteRenderer.sortingOrder = BoardSortingOrders.MergingItems;
 
             return transform.DOLocalMove(targetLocalPosition, MergeDuration)
                 .SetEase(Ease.InBack)
@@ -114,11 +129,11 @@ namespace BlastGame.Gameplay
             UpdateSortingOrder();
 
             float duration = MinFallDuration + FallDurationPerCell * cells;
-            Vector3 squash = new Vector3(_baseScale.x * 0.1f, -_baseScale.y * 0.1f, 0f);
+            Vector3 squash = new Vector3(_baseScale.x * LandingSquashSize, -_baseScale.y * LandingSquashSize, 0f);
 
             Sequence sequence = DOTween.Sequence();
             sequence.Append(transform.DOLocalMove(targetLocalPosition, duration).SetEase(Ease.InQuad));
-            sequence.Append(transform.DOPunchScale(squash, 0.2f, 4, 0.5f));
+            sequence.Append(transform.DOPunchScale(squash, LandingSquashDuration, LandingSquashVibrato, PunchElasticity));
             return sequence;
         }
 

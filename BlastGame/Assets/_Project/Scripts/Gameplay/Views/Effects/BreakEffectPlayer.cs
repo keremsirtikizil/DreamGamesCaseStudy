@@ -9,12 +9,16 @@ namespace BlastGame.Gameplay
     /// </summary>
     public class BreakEffectPlayer : MonoBehaviour
     {
-        // Fragments are drawn above items and rocket halves.
-        private const int SortingOrder = 2500;
-
         // Random-burst chunks vary a little in size so they don't all look identical.
         private const float MinRandomSize = 0.75f;
         private const float MaxRandomSize = 1.2f;
+
+        // Fragments start anywhere within this distance of the item's centre (board units, per cell the item covers).
+        private const float StartSpread = 0.3f;
+
+        // Fragments start slightly tilted, then spin up to this much over their life (degrees).
+        private const float MaxStartTilt = 20f;
+        private const float MaxSpin = 540f;
 
         [Tooltip("Random Burst sets: fragments per cell the item covers (a 2x2 item gets 4 times as many).")]
         [SerializeField] private int fragmentsPerCell = 5;
@@ -60,8 +64,8 @@ namespace BlastGame.Gameplay
         private static Vector3 RandomPointInside(Vector3 center, Vector2Int itemSize)
         {
             return center + new Vector3(
-                Random.Range(-0.3f, 0.3f) * itemSize.x,
-                Random.Range(-0.3f, 0.3f) * itemSize.y,
+                Random.Range(-StartSpread, StartSpread) * itemSize.x,
+                Random.Range(-StartSpread, StartSpread) * itemSize.y,
                 0f);
         }
 
@@ -71,18 +75,18 @@ namespace BlastGame.Gameplay
             Transform fragmentTransform = fragment.transform;
             fragmentTransform.SetParent(transform, false);
             fragmentTransform.localPosition = start;
-            fragmentTransform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(-20f, 20f));
+            fragmentTransform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(-MaxStartTilt, MaxStartTilt));
             fragmentTransform.localScale = new Vector3(scale, scale, 1f);
 
             SpriteRenderer spriteRenderer = fragment.AddComponent<SpriteRenderer>();
             spriteRenderer.sprite = sprite;
-            spriteRenderer.sortingOrder = SortingOrder;
+            spriteRenderer.sortingOrder = BoardSortingOrders.BreakFragments;
 
             float duration = Random.Range(lifetime.x, lifetime.y);
             float direction = Random.value < 0.5f ? -1f : 1f;
             float sideways = Random.Range(sidewaysDistance.x, sidewaysDistance.y) * direction;
             float fall = Random.Range(fallDistance.x, fallDistance.y);
-            float spin = Random.Range(-540f, 540f);
+            float spin = Random.Range(-MaxSpin, MaxSpin);
 
             // Sideways: fast at first, then slowing down.
             fragmentTransform.DOLocalMoveX(start.x + sideways, duration).SetEase(Ease.OutQuad).SetLink(fragment);

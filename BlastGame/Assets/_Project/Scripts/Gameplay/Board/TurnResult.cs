@@ -9,7 +9,7 @@ namespace BlastGame.Gameplay
         private readonly List<Item> _removed = new List<Item>();
         private readonly List<Item> _hit = new List<Item>();
         private readonly List<SpecialItem> _comboMembers = new List<SpecialItem>();
-        private readonly List<RocketLaunch> _rocketLaunches = new List<RocketLaunch>();
+        private readonly List<ExplosionRecord> _explosions = new List<ExplosionRecord>();
         private readonly List<Cube> _merged = new List<Cube>();
         private readonly List<ItemMove> _falls = new List<ItemMove>();
         private readonly List<ItemMove> _spawns = new List<ItemMove>();
@@ -31,8 +31,11 @@ namespace BlastGame.Gameplay
         /// <summary>Special items that slid into the tapped cell and exploded together as a combo.</summary>
         public IReadOnlyList<SpecialItem> ComboMembers => _comboMembers;
 
-        /// <summary>Every rocket that flew this turn (single rockets, chain reactions and combos), with the explosion it came from.</summary>
-        public IReadOnlyList<RocketLaunch> RocketLaunches => _rocketLaunches;
+        /// <summary>
+        /// Every explosion this turn (single special items, combos and chain reactions), in the order they went off.
+        /// A chained explosion always comes after the one that set it off.
+        /// </summary>
+        public IReadOnlyList<ExplosionRecord> Explosions => _explosions;
 
         /// <summary>Cubes that slid into the tapped cell and turned into CreatedSpecial.</summary>
         public IReadOnlyList<Cube> Merged => _merged;
@@ -43,7 +46,6 @@ namespace BlastGame.Gameplay
         public IReadOnlyList<ItemMove> Falls => _falls;
         public IReadOnlyList<ItemMove> Spawns => _spawns;
 
-        public bool HasExplosion { get; private set; }
         public bool IsCombo => _comboMembers.Count > 0;
 
         public void AddRemoved(Item item)
@@ -64,10 +66,7 @@ namespace BlastGame.Gameplay
         /// <summary>Records an explosion that went off at 'origin' (a special item's cell, or the tapped cell for a combo).</summary>
         public void AddExplosion(Explosion explosion, Vector2Int origin)
         {
-            HasExplosion = true;
-
-            for (int i = 0; i < explosion.RocketLines.Count; i++)
-                _rocketLaunches.Add(new RocketLaunch(explosion.RocketLines[i], origin));
+            _explosions.Add(new ExplosionRecord(explosion, origin));
         }
 
         public void SetCombo(IReadOnlyList<SpecialItem> members)
