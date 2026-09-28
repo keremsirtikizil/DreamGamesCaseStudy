@@ -17,6 +17,15 @@ namespace BlastGame.Gameplay
         private const float StarPulseScale = 1.06f;
         private const float StarPulseDuration = 0.8f;
 
+        // The star spins one full turn clockwise as it pops in.
+        private const float StarSpinDegrees = -360f;
+
+        // Sparkles: how far each may drift from its even place around the circle (radians),
+        // the shortest flight as a share of particleDistance, and the most they spin (degrees).
+        private const float SparkleAngleJitter = 0.2f;
+        private const float SparkleMinDistanceShare = 0.6f;
+        private const float SparkleMaxSpin = 360f;
+
         [SerializeField] private Button continueButton;
         [SerializeField] private RectTransform star;
         [SerializeField] private RectTransform perfectText;
@@ -61,10 +70,11 @@ namespace BlastGame.Gameplay
             perfectText.localScale = Vector3.zero;
             tapToContinue.alpha = 0f;
 
-            Sequence sequence = DOTween.Sequence();
+            // Linked to this object: DOKill can't reach tweens nested in a sequence, so the link stops them if the scene closes.
+            Sequence sequence = DOTween.Sequence().SetLink(gameObject);
             sequence.Append(_canvasGroup.DOFade(1f, FadeInDuration));
             sequence.Append(star.DOScale(1f, StarPopDuration).SetEase(Ease.OutBack));
-            sequence.Join(star.DORotate(new Vector3(0f, 0f, -360f), StarPopDuration, RotateMode.FastBeyond360).SetEase(Ease.OutCubic));
+            sequence.Join(star.DORotate(new Vector3(0f, 0f, StarSpinDegrees), StarPopDuration, RotateMode.FastBeyond360).SetEase(Ease.OutCubic));
             sequence.AppendCallback(BurstSparkles);
             sequence.Append(perfectText.DOScale(1f, TextPopDuration).SetEase(Ease.OutBack));
             sequence.Append(tapToContinue.DOFade(1f, TapTextFadeDuration));
@@ -97,14 +107,19 @@ namespace BlastGame.Gameplay
                 sparkleTransform.sizeDelta = new Vector2(size, size);
 
                 // Spread evenly around a circle, with a little randomness so it looks natural.
-                float angle = i * Mathf.PI * 2f / particleCount + Random.Range(-0.2f, 0.2f);
+                float angle = i * Mathf.PI * 2f / particleCount + Random.Range(-SparkleAngleJitter, SparkleAngleJitter);
                 Vector2 direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-                Vector2 target = direction * particleDistance * Random.Range(0.6f, 1f);
+                Vector2 target = direction * particleDistance * Random.Range(SparkleMinDistanceShare, 1f);
                 float duration = Random.Range(particleDurationRange.x, particleDurationRange.y);
 
-                sparkleTransform.DOAnchorPos(target, duration).SetEase(Ease.OutCubic);
-                sparkleTransform.DORotate(new Vector3(0f, 0f, Random.Range(-360f, 360f)), duration, RotateMode.FastBeyond360);
-                image.DOFade(0f, duration).SetEase(Ease.InQuad).OnComplete(() => Destroy(sparkle));
+                // Linked to the sparkle: if the scene closes mid-flight (a quick "Tap To Continue"), its tweens stop with it.
+                sparkleTransform.DOAnchorPos(target, duration).SetEase(Ease.OutCubic).SetLink(sparkle);
+                sparkleTransform.DORotate(new Vector3(0f, 0f, Random.Range(-SparkleMaxSpin, SparkleMaxSpin)), duration, RotateMode.FastBeyond360)
+                    .SetLink(sparkle);
+                image.DOFade(0f, duration)
+                    .SetEase(Ease.InQuad)
+                    .SetLink(sparkle)
+                    .OnComplete(() => Destroy(sparkle));
             }
         }
 

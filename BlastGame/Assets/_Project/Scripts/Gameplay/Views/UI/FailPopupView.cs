@@ -48,7 +48,8 @@ namespace BlastGame.Gameplay
             _canvasGroup.alpha = 0f;
             panel.localScale = Vector3.one * StartScale;
 
-            Sequence sequence = DOTween.Sequence();
+            // Linked to this object: DOKill can't reach tweens nested in a sequence, so the link stops them if the scene closes.
+            Sequence sequence = DOTween.Sequence().SetLink(gameObject);
             sequence.Append(_canvasGroup.DOFade(1f, FadeDuration));
             sequence.Join(panel.DOScale(1f, PopDuration).SetEase(Ease.OutBack));
             sequence.OnComplete(() => SetButtonsInteractable(true));
