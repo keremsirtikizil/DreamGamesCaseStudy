@@ -11,8 +11,12 @@ namespace BlastGame.Gameplay
     [RequireComponent(typeof(BlastEffectPlayer))]
     public class BoardView : MonoBehaviour
     {
-        // Rockets and blasts travel at this speed: seconds per cell.
-        private const float ExplosionDelayPerCell = 0.05f;
+        // A rocket flies one cell in this many seconds.
+        private const float RocketSecondsPerCell = 0.05f;
+
+        // A blast square (TNT) spreads one ring further out in this many seconds: twice as fast as a rocket,
+        // so the outer ring breaks right after the inner one.
+        private const float BlastSecondsPerRing = 0.025f;
 
         // Items above start falling a moment after the last pop, so the break is seen first.
         private const float FallDelayAfterLastPop = 0.15f;
@@ -116,7 +120,8 @@ namespace BlastGame.Gameplay
 
             // When every cell is reached. A combo only goes off once its special items have slid together.
             float firstExplosionTime = result.IsCombo ? ItemView.MergeDuration : 0f;
-            ExplosionTimeline timeline = new ExplosionTimeline(result.Explosions, firstExplosionTime, ExplosionDelayPerCell);
+            ExplosionTimeline timeline = new ExplosionTimeline(result.Explosions, firstExplosionTime,
+                RocketSecondsPerCell, BlastSecondsPerRing);
 
             ScheduleHits(sequence, result, timeline);
             SlideInto(sequence, result.ComboMembers, tappedPosition);
@@ -267,7 +272,7 @@ namespace BlastGame.Gameplay
         }
 
         /// <summary>
-        /// A rocket splits into two halves that fly apart from its start cell at one cell per ExplosionDelayPerCell,
+        /// A rocket splits into two halves that fly apart from its start cell at one cell per RocketSecondsPerCell,
         /// each until it has completely left the board.
         /// </summary>
         private void LaunchRocket(Sequence sequence, RocketLine line, float startTime)
@@ -290,7 +295,7 @@ namespace BlastGame.Gameplay
         private void LaunchRocketHalf(Sequence sequence, Sprite sprite, Vector3 from, Vector3 cellStep, float cells, float startTime)
         {
             Vector3 to = from + cellStep * cells;
-            float duration = cells * ExplosionDelayPerCell;
+            float duration = cells * RocketSecondsPerCell;
 
             sequence.InsertCallback(startTime, () => _rocketEffects.Launch(sprite, from, to, duration, cellSize.x));
         }

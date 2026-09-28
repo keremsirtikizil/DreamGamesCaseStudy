@@ -5,7 +5,7 @@ namespace BlastGame.Gameplay
 {
     /// <summary>
     /// A one-shot sprite effect that appears at a point, grows, turns a little and fades away:
-    /// a flash, a shockwave ring, a puff of smoke. Sizes are relative to a reference width given when it's played
+    /// a flash, a shockwave ring, a puff. Sizes are relative to a reference width given when it's played
     /// (e.g. the blast area or the broken item), so the same settings fit big and small uses.
     /// An effect without a sprite is simply skipped.
     /// </summary>
@@ -14,6 +14,10 @@ namespace BlastGame.Gameplay
     {
         [SerializeField] private Sprite sprite;
         [SerializeField] private Color color = Color.white;
+
+        [Tooltip("Optional. Empty = normal see-through blending. An additive material makes the effect glow: " +
+                 "it adds light to what's behind it instead of covering it.")]
+        [SerializeField] private Material material;
 
         [Tooltip("Width when it appears (x) and when it has faded (y), relative to the reference width.")]
         [SerializeField] private Vector2 size = new Vector2(0.5f, 1f);
@@ -49,6 +53,9 @@ namespace BlastGame.Gameplay
 
             SpriteRenderer effect = SpriteFactory.Create(sprite, parent, localPosition, startScale, sortingOrder);
             effect.color = color;
+
+            if (material != null)
+                effect.sharedMaterial = material;
 
             Transform effectTransform = effect.transform;
             GameObject effectObject = effect.gameObject;

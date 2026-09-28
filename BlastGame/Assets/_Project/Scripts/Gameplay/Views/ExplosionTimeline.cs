@@ -20,15 +20,19 @@ namespace BlastGame.Gameplay
         private readonly Dictionary<Vector2Int, float> _reachTimes = new Dictionary<Vector2Int, float>();
         private readonly Dictionary<Explosion, float> _startTimes = new Dictionary<Explosion, float>();
         private readonly float _firstStartTime;
-        private readonly float _secondsPerCell;
+        private readonly float _rocketSecondsPerCell;
+        private readonly float _blastSecondsPerRing;
 
         /// <param name="explosions">The turn's explosions, in the order they went off.</param>
         /// <param name="firstStartTime">When the first explosion goes off (a combo waits for its items to slide together).</param>
-        /// <param name="secondsPerCell">How long rockets and blasts take to travel one cell.</param>
-        public ExplosionTimeline(IReadOnlyList<ExplosionRecord> explosions, float firstStartTime, float secondsPerCell)
+        /// <param name="rocketSecondsPerCell">How long a rocket takes to fly one cell.</param>
+        /// <param name="blastSecondsPerRing">How long a blast square takes to spread one ring further out.</param>
+        public ExplosionTimeline(IReadOnlyList<ExplosionRecord> explosions, float firstStartTime,
+            float rocketSecondsPerCell, float blastSecondsPerRing)
         {
             _firstStartTime = firstStartTime;
-            _secondsPerCell = secondsPerCell;
+            _rocketSecondsPerCell = rocketSecondsPerCell;
+            _blastSecondsPerRing = blastSecondsPerRing;
 
             // In this order, each chained explosion's cell has already been reached by an earlier one when we get to it.
             for (int i = 0; i < explosions.Count; i++)
@@ -72,7 +76,7 @@ namespace BlastGame.Gameplay
             for (int i = 0; i < cells.Count; i++)
             {
                 Vector2Int cell = cells[i];
-                float time = startTime + GetCellsToTravel(cell, record.Explosion) * _secondsPerCell;
+                float time = startTime + GetTravelTime(cell, record.Explosion);
 
                 // Several explosions can reach the same cell; the earliest one counts.
                 if (!_reachTimes.TryGetValue(cell, out float existing) || time < existing)
@@ -80,17 +84,20 @@ namespace BlastGame.Gameplay
             }
         }
 
-        /// <summary>How far (in cells) the explosion travels before it touches 'cell': the quickest of its parts that covers it.</summary>
-        private static float GetCellsToTravel(Vector2Int cell, Explosion explosion)
+        /// <summary>How long after going off the explosion touches 'cell': the quickest of its parts that covers it.</summary>
+        private float GetTravelTime(Vector2Int cell, Explosion explosion)
         {
-            float fewest = float.MaxValue;
+            float quickest = float.MaxValue;
 
             for (int i = 0; i < explosion.RocketLines.Count; i++)
             {
                 RocketLine line = explosion.RocketLines[i];
 
                 if (IsOnLine(cell, line))
-                    fewest = Mathf.Min(fewest, Mathf.Max(0f, DistanceAlongLine(cell, line) - RocketNoseLead));
+                {
+                    float cellsToTravel = Mathf.Max(0f, DistanceAlongLine(cell, line) - RocketNoseLead);
+                    quickest = Mathf.Min(quickest, cellsToTravel * _rocketSecondsPerCell);
+                }
             }
 
             for (int i = 0; i < explosion.BlastSquares.Count; i++)
@@ -99,11 +106,11 @@ namespace BlastGame.Gameplay
                 int ring = SquareRingDistance(cell, square.Center);
 
                 if (ring <= square.Radius)
-                    fewest = Mathf.Min(fewest, ring);
+                    quickest = Mathf.Min(quickest, ring * _blastSecondsPerRing);
             }
 
             // Every cell of an explosion comes from one of its parts; this only guards against a new kind of part.
-            return fewest < float.MaxValue ? fewest : 0f;
+            return quickest < float.MaxValue ? quickest : 0f;
         }
 
         private static bool IsOnLine(Vector2Int cell, RocketLine line)

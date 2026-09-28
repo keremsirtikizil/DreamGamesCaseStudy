@@ -4,7 +4,7 @@ using UnityEngine;
 namespace BlastGame.Gameplay
 {
     /// <summary>
-    /// Breaks an item on screen: a puff of smoke at its centre, and fragment sprites that hop, spin, fall and fade.
+    /// Breaks an item on screen: a puff at its centre, and fragment sprites that hop, spin, fall and fade.
     /// Used when items break or visibly crack. It only knows particle sets and positions, nothing about items.
     /// </summary>
     public class BreakEffectPlayer : MonoBehaviour
@@ -20,9 +20,10 @@ namespace BlastGame.Gameplay
         private const float MaxStartTilt = 20f;
         private const float MaxSpin = 540f;
 
-        [Tooltip("A puff of smoke at the centre of every break, under the fragments. Sizes are relative to the item's width.")]
+        [Tooltip("A puff at the centre of every break, under the fragments. It starts small and grows. " +
+                 "Sizes are relative to the item's width.")]
         [SerializeField] private ExpandingSprite puff =
-            new ExpandingSprite(new Color(1f, 1f, 1f, 0.9f), new Vector2(0.4f, 0.85f), 0.35f, 30f);
+            new ExpandingSprite(new Color(1f, 1f, 1f, 0.9f), new Vector2(0.1f, 0.6f), 0.35f, 30f);
 
         [Tooltip("Random Burst sets: fragments per cell the item covers (a 2x2 item gets 4 times as many).")]
         [SerializeField] private int fragmentsPerCell = 5;

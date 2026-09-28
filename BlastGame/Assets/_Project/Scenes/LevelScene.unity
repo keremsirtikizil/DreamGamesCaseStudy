@@ -2023,7 +2023,8 @@ MonoBehaviour:
   puff:
     sprite: {fileID: 21300000, guid: 278ed08d4b1744d6180121e1c2142d0e, type: 3}
     color: {r: 1, g: 1, b: 1, a: 0.9}
-    size: {x: 0.4, y: 0.85}
+    material: {fileID: 0}
+    size: {x: 0.1, y: 0.6}
     duration: 0.35
     turn: 30
   fragmentsPerCell: 5
@@ -2043,17 +2044,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bdb9ea71c0d8d4184a0510cacf04b574, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BlastGame.Gameplay.RocketEffectPlayer
-  trailShadowColor: {r: 0, g: 0, b: 0, a: 0.55}
+  trailShadowColor: {r: 0, g: 0, b: 0, a: 0.45}
   trailShadowWidth: 1.1
-  trailGlowColor: {r: 1, g: 0.85, b: 0.1, a: 0.9}
-  trailGlowWidth: 0.6
-  trailCoreColor: {r: 1, g: 1, b: 0.75, a: 1}
-  trailCoreWidth: 0.22
+  trailGlowColor: {r: 1, g: 0.92, b: 0.15, a: 1}
+  trailGlowWidth: 0.7
+  trailCoreColor: {r: 1, g: 1, b: 0.85, a: 1}
+  trailCoreWidth: 0.3
   trailLifetime: 0.25
   emitsPerCell: 2
   flameSprite: {fileID: 21300000, guid: 214698d8b55e04f30a67a11fb8eeb5b2, type: 3}
-  flameInnerColor: {r: 1, g: 0.95, b: 0.45, a: 1}
-  flameOuterColor: {r: 1, g: 0.5, b: 0.05, a: 1}
+  flameInnerColor: {r: 1, g: 0.97, b: 0.55, a: 1}
+  flameOuterColor: {r: 1, g: 0.72, b: 0.1, a: 1}
   flameSize: 0.55
   flameLifetime: 0.2
   starSprite: {fileID: 21300000, guid: 7685573b09fc947e8a2bbc6c4f652240, type: 3}
@@ -2077,15 +2078,24 @@ MonoBehaviour:
   flash:
     sprite: {fileID: 21300000, guid: f453cb165d41a40bd8ce59ec6f362e11, type: 3}
     color: {r: 1, g: 0.96, b: 0.8, a: 1}
+    material: {fileID: 2100000, guid: 743ee1fe7842d4be6ba14c8ece9e053c, type: 2}
     size: {x: 0.6, y: 2.2}
     duration: 0.45
     turn: 25
   shockwave:
     sprite: {fileID: 21300000, guid: 278ed08d4b1744d6180121e1c2142d0e, type: 3}
     color: {r: 1, g: 0.92, b: 0.65, a: 0.85}
+    material: {fileID: 2100000, guid: 743ee1fe7842d4be6ba14c8ece9e053c, type: 2}
     size: {x: 0.2, y: 1.5}
     duration: 0.35
     turn: 0
+  core:
+    sprite: {fileID: 21300000, guid: 214698d8b55e04f30a67a11fb8eeb5b2, type: 3}
+    color: {r: 1, g: 1, b: 1, a: 1}
+    material: {fileID: 2100000, guid: 743ee1fe7842d4be6ba14c8ece9e053c, type: 2}
+    size: {x: 0.4, y: 1.1}
+    duration: 0.3
+    turn: -30
 --- !u!1 &1456587011
 GameObject:
   m_ObjectHideFlags: 0

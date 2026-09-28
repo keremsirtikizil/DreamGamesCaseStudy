@@ -24,6 +24,9 @@ namespace BlastGame.Gameplay
         private const float GlowSharpness = 4f;
         private const string GlowSpriteName = "RocketTrailGlow";
 
+        // Only this back part of the trail fades out; the rest, up to the rocket, stays at full brightness (1 = fade all along).
+        private const float TrailFadePortion = 0.6f;
+
         // A star spends this part of its life popping up to full size.
         private const float StarGrowPortion = 0.3f;
 
@@ -33,12 +36,12 @@ namespace BlastGame.Gameplay
         private static readonly Vector2 CenterPivot = new Vector2(0.5f, 0.5f);
 
         [Header("Trail (widths are in cells)")]
-        [SerializeField] private Color trailShadowColor = new Color(0f, 0f, 0f, 0.55f);
+        [SerializeField] private Color trailShadowColor = new Color(0f, 0f, 0f, 0.45f);
         [SerializeField] private float trailShadowWidth = 1.1f;
-        [SerializeField] private Color trailGlowColor = new Color(1f, 0.85f, 0.1f, 0.9f);
-        [SerializeField] private float trailGlowWidth = 0.6f;
-        [SerializeField] private Color trailCoreColor = new Color(1f, 1f, 0.75f, 1f);
-        [SerializeField] private float trailCoreWidth = 0.22f;
+        [SerializeField] private Color trailGlowColor = new Color(1f, 0.92f, 0.15f, 1f);
+        [SerializeField] private float trailGlowWidth = 0.7f;
+        [SerializeField] private Color trailCoreColor = new Color(1f, 1f, 0.85f, 1f);
+        [SerializeField] private float trailCoreWidth = 0.3f;
 
         [Tooltip("How long each part of the trail stays after the rocket has passed (seconds). The oldest part disappears first, " +
                  "so this also sets the trail's length.")]
@@ -49,8 +52,8 @@ namespace BlastGame.Gameplay
 
         [Header("Flame (puffs left behind the rocket)")]
         [SerializeField] private Sprite flameSprite;
-        [SerializeField] private Color flameInnerColor = new Color(1f, 0.95f, 0.45f, 1f);
-        [SerializeField] private Color flameOuterColor = new Color(1f, 0.5f, 0.05f, 1f);
+        [SerializeField] private Color flameInnerColor = new Color(1f, 0.97f, 0.55f, 1f);
+        [SerializeField] private Color flameOuterColor = new Color(1f, 0.72f, 0.1f, 1f);
 
         [Tooltip("Flame puff size, in cells.")]
         [SerializeField] private float flameSize = 0.55f;
@@ -236,7 +239,7 @@ namespace BlastGame.Gameplay
 
         /// <summary>
         /// A white square texture for the trail: brightest along its middle row, fading smoothly toward the top and bottom
-        /// edges, and toward its left side, which is the trail's back end (the trail's right side is under the rocket).
+        /// edges, and over its back part toward its left side, which is the trail's back end (the right side is under the rocket).
         /// </summary>
         private static Texture2D CreateGlowTexture()
         {
@@ -252,8 +255,8 @@ namespace BlastGame.Gameplay
 
                 for (int x = 0; x < GlowTextureSize; x++)
                 {
-                    // 0 at the back end, 1 at the front, with a soft start and finish.
-                    float along = Mathf.SmoothStep(0f, 1f, (x + 0.5f) / GlowTextureSize);
+                    // 0 at the back end, rising softly to full brightness by the end of the fading part.
+                    float along = Mathf.SmoothStep(0f, 1f, (x + 0.5f) / GlowTextureSize / TrailFadePortion);
                     texture.SetPixel(x, y, new Color(1f, 1f, 1f, across * along));
                 }
             }
