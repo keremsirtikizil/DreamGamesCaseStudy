@@ -65,13 +65,11 @@ namespace BlastGame.Gameplay
             return lookChanged;
         }
 
-        /// <summary>The box breaks when its last chalice is collected; pop any still showing first.</summary>
-        public override Tween PlayRemove()
+        /// <summary>The box breaks when its last chalice is collected: any chalices still showing pop off, then the box is gone.</summary>
+        public override void Remove()
         {
-            Sequence sequence = DOTween.Sequence();
-            sequence.AppendCallback(PopAllChalices);
-            sequence.Append(base.PlayRemove());
-            return sequence;
+            PopAllChalices();
+            base.Remove();
         }
 
         /// <summary>
@@ -100,18 +98,11 @@ namespace BlastGame.Gameplay
                 float x = (column - middleColumn) * chaliceSpacing;
                 float y = shelfY - (fullHeight - height) * 0.5f + depth * depthRise;
 
-                GameObject chalice = new GameObject("Chalice");
-                chalice.transform.SetParent(transform, false);
-                chalice.transform.localPosition = new Vector3(x, y, 0f);
-                chalice.transform.localScale = new Vector3(scale, scale, 1f);
-
-                SpriteRenderer chaliceRenderer = chalice.AddComponent<SpriteRenderer>();
-                chaliceRenderer.sprite = chaliceSprite;
-                chaliceRenderer.maskInteraction = MainRenderer.maskInteraction;
-
                 // Above the box; the middle chalice on top, the outer ones behind their neighbours.
-                chaliceRenderer.sortingOrder = MainRenderer.sortingOrder + 1 + (ChalicesPerShelf / 2 - depth);
+                int sortingOrder = MainRenderer.sortingOrder + 1 + (ChalicesPerShelf / 2 - depth);
 
+                SpriteRenderer chaliceRenderer = SpriteFactory.Create(chaliceSprite, transform, new Vector3(x, y, 0f), scale, sortingOrder);
+                chaliceRenderer.maskInteraction = MainRenderer.maskInteraction;
                 _chalices.Add(chaliceRenderer);
             }
         }

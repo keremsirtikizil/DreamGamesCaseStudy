@@ -47,7 +47,6 @@ namespace BlastGame.Gameplay
         [SerializeField] private ParticleSet stoneParticles = new ParticleSet(0.28f, ParticleSpawnMode.RandomBurst);
         [SerializeField] private ParticleSet chaliceBoxParticles = new ParticleSet(0.9f, ParticleSpawnMode.EachPieceOnce);
         [SerializeField] private ParticleSet chaliceBoxDoorParticles = new ParticleSet(0.9f, ParticleSpawnMode.EachPieceOnce);
-        [SerializeField] private ParticleSet tntParticles = new ParticleSet(0.3f, ParticleSpawnMode.RandomBurst);
 
         public Sprite GetSprite(Item item)
         {
@@ -72,8 +71,7 @@ namespace BlastGame.Gameplay
                 case Vase _: return vaseParticles;
                 case Stone _: return stoneParticles;
                 case ChaliceBox _: return chaliceBoxParticles;
-                case Tnt _: return tntParticles;
-                default: return ParticleSet.None; // rockets: their halves already fly away
+                default: return ParticleSet.None; // special items: their flying rocket halves and blast flash are their effects
             }
         }
 

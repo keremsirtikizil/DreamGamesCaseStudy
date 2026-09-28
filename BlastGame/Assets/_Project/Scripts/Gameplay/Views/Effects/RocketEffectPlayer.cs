@@ -22,6 +22,7 @@ namespace BlastGame.Gameplay
         // Higher sharpness = a thinner bright part.
         private const int GlowTextureSize = 32;
         private const float GlowSharpness = 4f;
+        private const string GlowSpriteName = "RocketTrailGlow";
 
         // A star spends this part of its life popping up to full size.
         private const float StarGrowPortion = 0.3f;
@@ -29,7 +30,6 @@ namespace BlastGame.Gameplay
         // A flame puff grows to this multiple of its size while it fades.
         private const float FlameGrowth = 1.8f;
 
-        private const float FullTurnDegrees = 360f;
         private static readonly Vector2 CenterPivot = new Vector2(0.5f, 0.5f);
 
         [Header("Trail (widths are in cells)")]
@@ -80,6 +80,7 @@ namespace BlastGame.Gameplay
 
             // Pixels-per-unit = texture size, so the sprite is exactly 1x1 unit and easy to stretch.
             _glowSprite = Sprite.Create(_glowTexture, new Rect(0f, 0f, GlowTextureSize, GlowTextureSize), CenterPivot, GlowTextureSize);
+            _glowSprite.name = GlowSpriteName;
         }
 
         private void OnDestroy()
@@ -98,7 +99,7 @@ namespace BlastGame.Gameplay
             Vector3 forward = path / distance;
 
             float halfScale = HalfSizeInCells * cellWidth / halfSprite.bounds.size.x;
-            SpriteRenderer half = CreateSprite(halfSprite, from, halfScale, BoardSortingOrders.RocketHalves, Color.white);
+            SpriteRenderer half = CreateMaskedSprite(halfSprite, transform, from, halfScale, BoardSortingOrders.RocketHalves, Color.white);
             Transform trail = CreateTrail(from, forward, cellWidth);
 
             Sequence flight = DOTween.Sequence().SetLink(half.gameObject);
@@ -142,17 +143,11 @@ namespace BlastGame.Gameplay
             return trailTransform;
         }
 
+        /// <summary>One glow strip: 1 unit long (its parent stretches it) and 'width' tall.</summary>
         private void AddTrailStrip(Transform trail, Color color, float width, int sortingOrder)
         {
-            GameObject strip = new GameObject("TrailStrip");
-            strip.transform.SetParent(trail, false);
+            SpriteRenderer strip = CreateMaskedSprite(_glowSprite, trail, Vector3.zero, 1f, sortingOrder, color);
             strip.transform.localScale = new Vector3(1f, width, 1f);
-
-            SpriteRenderer stripRenderer = strip.AddComponent<SpriteRenderer>();
-            stripRenderer.sprite = _glowSprite;
-            stripRenderer.color = color;
-            stripRenderer.sortingOrder = sortingOrder;
-            stripRenderer.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
         }
 
         /// <summary>The trail reaches from the launch point to the rocket half's centre (the half covers its end).</summary>
@@ -198,8 +193,8 @@ namespace BlastGame.Gameplay
             float scale = flameSize * cellWidth / flameSprite.bounds.size.x;
             Color color = Color.Lerp(flameInnerColor, flameOuterColor, Random.value);
 
-            SpriteRenderer flame = CreateSprite(flameSprite, position, scale, BoardSortingOrders.RocketFlames, color);
-            flame.transform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, FullTurnDegrees));
+            SpriteRenderer flame = CreateMaskedSprite(flameSprite, transform, position, scale, BoardSortingOrders.RocketFlames, color);
+            flame.transform.localRotation = SpriteFactory.RandomRotation();
 
             GameObject flameObject = flame.gameObject;
             flame.transform.DOScale(scale * FlameGrowth, flameLifetime).SetEase(Ease.OutQuad).SetLink(flameObject);
@@ -215,8 +210,8 @@ namespace BlastGame.Gameplay
             float size = Random.Range(starSize.x, starSize.y) * cellWidth / starSprite.bounds.size.x;
             float lifetime = Random.Range(starLifetime.x, starLifetime.y);
 
-            SpriteRenderer star = CreateSprite(starSprite, position, 0f, BoardSortingOrders.RocketStars, starColor);
-            star.transform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, FullTurnDegrees));
+            SpriteRenderer star = CreateMaskedSprite(starSprite, transform, position, 0f, BoardSortingOrders.RocketStars, starColor);
+            star.transform.localRotation = SpriteFactory.RandomRotation();
 
             GameObject starObject = star.gameObject;
             star.transform.DOScale(size, lifetime * StarGrowPortion).SetEase(Ease.OutBack).SetLink(starObject);
@@ -226,18 +221,11 @@ namespace BlastGame.Gameplay
                 .OnComplete(() => Destroy(starObject));
         }
 
-        /// <summary>A temporary sprite on the board, clipped by the board mask.</summary>
-        private SpriteRenderer CreateSprite(Sprite sprite, Vector3 localPosition, float scale, int sortingOrder, Color color)
+        /// <summary>A sprite that is only visible inside the board mask, like everything a rocket leaves behind.</summary>
+        private static SpriteRenderer CreateMaskedSprite(Sprite sprite, Transform parent, Vector3 localPosition, float scale, int sortingOrder, Color color)
         {
-            GameObject spriteObject = new GameObject(sprite.name);
-            spriteObject.transform.SetParent(transform, false);
-            spriteObject.transform.localPosition = localPosition;
-            spriteObject.transform.localScale = new Vector3(scale, scale, 1f);
-
-            SpriteRenderer spriteRenderer = spriteObject.AddComponent<SpriteRenderer>();
-            spriteRenderer.sprite = sprite;
+            SpriteRenderer spriteRenderer = SpriteFactory.Create(sprite, parent, localPosition, scale, sortingOrder);
             spriteRenderer.color = color;
-            spriteRenderer.sortingOrder = sortingOrder;
             spriteRenderer.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
             return spriteRenderer;
         }

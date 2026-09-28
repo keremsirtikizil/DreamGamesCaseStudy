@@ -4,7 +4,8 @@ using UnityEngine;
 namespace BlastGame.Gameplay
 {
     /// <summary>
-    /// What an explosion does: the cells it hits (each once) and the rockets it fires (for the animation).
+    /// What an explosion does: the cells it hits (each once), and the parts it is made of
+    /// (rocket lines and blast squares), so the view can animate each part.
     /// Special items and combos build one from rocket lines and squares.
     /// </summary>
     public class Explosion
@@ -12,6 +13,7 @@ namespace BlastGame.Gameplay
         private readonly Board _board;
         private readonly List<Vector2Int> _cells = new List<Vector2Int>();
         private readonly List<RocketLine> _rocketLines = new List<RocketLine>();
+        private readonly List<BlastSquare> _blastSquares = new List<BlastSquare>();
 
         public Explosion(Board board)
         {
@@ -20,6 +22,7 @@ namespace BlastGame.Gameplay
 
         public IReadOnlyList<Vector2Int> Cells => _cells;
         public IReadOnlyList<RocketLine> RocketLines => _rocketLines;
+        public IReadOnlyList<BlastSquare> BlastSquares => _blastSquares;
 
         /// <summary>A rocket flying along a whole row or column: hits every board cell on it.</summary>
         public void AddRocketLine(RocketLine line)
@@ -39,6 +42,8 @@ namespace BlastGame.Gameplay
         /// <summary>Every cell within 'radius' of 'center': radius 2 = 5x5, radius 3 = 7x7.</summary>
         public void AddSquare(Vector2Int center, int radius)
         {
+            _blastSquares.Add(new BlastSquare(center, radius));
+
             for (int dy = -radius; dy <= radius; dy++)
             {
                 for (int dx = -radius; dx <= radius; dx++)

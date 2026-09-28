@@ -5,9 +5,9 @@ namespace BlastGame.Gameplay
 {
     /// <summary>
     /// Works out when each cell is reached by a turn's explosions, so items are damaged the moment it happens:
-    /// a rocket reaches a cell as soon as its nose touches it, a square blast (TNT) spreads ring by ring from its centre,
+    /// a rocket reaches a cell as soon as its nose touches it, a blast square (TNT) spreads ring by ring from its centre,
     /// and a special item caught by an explosion goes off the moment it is reached.
-    /// Any special item or combo built from rocket lines and squares is timed correctly without changing this class.
+    /// Any special item or combo built from rocket lines and blast squares is timed correctly without changing this class.
     /// </summary>
     public class ExplosionTimeline
     {
@@ -35,7 +35,7 @@ namespace BlastGame.Gameplay
                 AddExplosion(explosions[i]);
         }
 
-        /// <summary>When an explosion of this turn goes off (and fires its rockets).</summary>
+        /// <summary>When an explosion of this turn goes off.</summary>
         public float GetStartTime(Explosion explosion)
         {
             return _startTimes[explosion];
@@ -72,7 +72,7 @@ namespace BlastGame.Gameplay
             for (int i = 0; i < cells.Count; i++)
             {
                 Vector2Int cell = cells[i];
-                float time = startTime + GetCellsToTravel(cell, record) * _secondsPerCell;
+                float time = startTime + GetCellsToTravel(cell, record.Explosion) * _secondsPerCell;
 
                 // Several explosions can reach the same cell; the earliest one counts.
                 if (!_reachTimes.TryGetValue(cell, out float existing) || time < existing)
@@ -80,27 +80,30 @@ namespace BlastGame.Gameplay
             }
         }
 
-        /// <summary>How far (in cells) this explosion travels before it touches 'cell'.</summary>
-        private static float GetCellsToTravel(Vector2Int cell, ExplosionRecord record)
+        /// <summary>How far (in cells) the explosion travels before it touches 'cell': the quickest of its parts that covers it.</summary>
+        private static float GetCellsToTravel(Vector2Int cell, Explosion explosion)
         {
-            IReadOnlyList<RocketLine> lines = record.Explosion.RocketLines;
             float fewest = float.MaxValue;
 
-            for (int i = 0; i < lines.Count; i++)
+            for (int i = 0; i < explosion.RocketLines.Count; i++)
             {
-                if (!IsOnLine(cell, lines[i]))
-                    continue;
+                RocketLine line = explosion.RocketLines[i];
 
-                float travel = Mathf.Max(0f, DistanceAlongLine(cell, lines[i]) - RocketNoseLead);
-                fewest = Mathf.Min(fewest, travel);
+                if (IsOnLine(cell, line))
+                    fewest = Mathf.Min(fewest, Mathf.Max(0f, DistanceAlongLine(cell, line) - RocketNoseLead));
             }
 
-            if (fewest < float.MaxValue)
-                return fewest;
+            for (int i = 0; i < explosion.BlastSquares.Count; i++)
+            {
+                BlastSquare square = explosion.BlastSquares[i];
+                int ring = SquareRingDistance(cell, square.Center);
 
-            // Not on a rocket's path, so part of a square blast. Squares are centred on their explosion's origin
-            // (a TNT's cell, or the tapped cell for TNT + TNT) and spread outward one ring at a time.
-            return SquareRingDistance(cell, record.Origin);
+                if (ring <= square.Radius)
+                    fewest = Mathf.Min(fewest, ring);
+            }
+
+            // Every cell of an explosion comes from one of its parts; this only guards against a new kind of part.
+            return fewest < float.MaxValue ? fewest : 0f;
         }
 
         private static bool IsOnLine(Vector2Int cell, RocketLine line)

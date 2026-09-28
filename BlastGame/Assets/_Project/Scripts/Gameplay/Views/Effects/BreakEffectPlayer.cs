@@ -4,8 +4,8 @@ using UnityEngine;
 namespace BlastGame.Gameplay
 {
     /// <summary>
-    /// Scatters fragment sprites from a point on the board: they hop, spin, fall and fade.
-    /// Used when items break. It only knows particle sets and positions, nothing about items.
+    /// Breaks an item on screen: a puff of smoke at its centre, and fragment sprites that hop, spin, fall and fade.
+    /// Used when items break or visibly crack. It only knows particle sets and positions, nothing about items.
     /// </summary>
     public class BreakEffectPlayer : MonoBehaviour
     {
@@ -19,6 +19,10 @@ namespace BlastGame.Gameplay
         // Fragments start slightly tilted, then spin up to this much over their life (degrees).
         private const float MaxStartTilt = 20f;
         private const float MaxSpin = 540f;
+
+        [Tooltip("A puff of smoke at the centre of every break, under the fragments. Sizes are relative to the item's width.")]
+        [SerializeField] private ExpandingSprite puff =
+            new ExpandingSprite(new Color(1f, 1f, 1f, 0.9f), new Vector2(0.4f, 0.85f), 0.35f, 30f);
 
         [Tooltip("Random Burst sets: fragments per cell the item covers (a 2x2 item gets 4 times as many).")]
         [SerializeField] private int fragmentsPerCell = 5;
@@ -35,11 +39,17 @@ namespace BlastGame.Gameplay
         [Tooltip("How high fragments hop before falling. Higher = bigger hop.")]
         [SerializeField] private float hopStrength = 3f;
 
-        /// <summary>Scatters the set's fragments from 'localPosition' (board space) over an item of 'itemSize' cells.</summary>
-        public void Play(ParticleSet particles, Vector3 localPosition, Vector2Int itemSize)
+        /// <summary>
+        /// Breaks an item of 'itemSize' cells at 'localPosition' (board space): a puff, with the set's fragments on top.
+        /// An empty set shows nothing (items that have effects of their own use one).
+        /// </summary>
+        /// <param name="cellWidth">Width of one board cell, so the puff fits the item.</param>
+        public void Play(ParticleSet particles, Vector3 localPosition, Vector2Int itemSize, float cellWidth)
         {
             if (particles == null || particles.IsEmpty)
                 return;
+
+            puff.Play(transform, localPosition, itemSize.x * cellWidth, BoardSortingOrders.BreakPuffs);
 
             if (particles.Mode == ParticleSpawnMode.EachPieceOnce)
             {
@@ -71,16 +81,10 @@ namespace BlastGame.Gameplay
 
         private void SpawnFragment(Sprite sprite, float scale, Vector3 start)
         {
-            GameObject fragment = new GameObject(sprite.name);
+            SpriteRenderer spriteRenderer = SpriteFactory.Create(sprite, transform, start, scale, BoardSortingOrders.BreakFragments);
+            GameObject fragment = spriteRenderer.gameObject;
             Transform fragmentTransform = fragment.transform;
-            fragmentTransform.SetParent(transform, false);
-            fragmentTransform.localPosition = start;
             fragmentTransform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(-MaxStartTilt, MaxStartTilt));
-            fragmentTransform.localScale = new Vector3(scale, scale, 1f);
-
-            SpriteRenderer spriteRenderer = fragment.AddComponent<SpriteRenderer>();
-            spriteRenderer.sprite = sprite;
-            spriteRenderer.sortingOrder = BoardSortingOrders.BreakFragments;
 
             float duration = Random.Range(lifetime.x, lifetime.y);
             float direction = Random.value < 0.5f ? -1f : 1f;

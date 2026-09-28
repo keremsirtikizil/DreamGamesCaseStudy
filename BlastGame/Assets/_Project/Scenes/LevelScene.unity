@@ -1962,6 +1962,7 @@ GameObject:
   - component: {fileID: 1440493418}
   - component: {fileID: 1440493420}
   - component: {fileID: 1440493421}
+  - component: {fileID: 1440493422}
   m_Layer: 0
   m_Name: Board
   m_TagString: Untagged
@@ -2019,6 +2020,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8332f99da494545e6a988d02cd319942, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BlastGame.Gameplay.BreakEffectPlayer
+  puff:
+    sprite: {fileID: 21300000, guid: 278ed08d4b1744d6180121e1c2142d0e, type: 3}
+    color: {r: 1, g: 1, b: 1, a: 0.9}
+    size: {x: 0.4, y: 0.85}
+    duration: 0.35
+    turn: 30
   fragmentsPerCell: 5
   sidewaysDistance: {x: 0.3, y: 1.4}
   fallDistance: {x: 1.5, y: 3}
@@ -2055,6 +2062,30 @@ MonoBehaviour:
   starSize: {x: 0.15, y: 0.3}
   starSpread: 0.3
   starLifetime: {x: 0.3, y: 0.55}
+--- !u!114 &1440493422
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1440493417}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 58d130c35793f4b68bcd2a64b889f259, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BlastGame.Gameplay.BlastEffectPlayer
+  flash:
+    sprite: {fileID: 21300000, guid: f453cb165d41a40bd8ce59ec6f362e11, type: 3}
+    color: {r: 1, g: 0.96, b: 0.8, a: 1}
+    size: {x: 0.6, y: 2.2}
+    duration: 0.45
+    turn: 25
+  shockwave:
+    sprite: {fileID: 21300000, guid: 278ed08d4b1744d6180121e1c2142d0e, type: 3}
+    color: {r: 1, g: 0.92, b: 0.65, a: 0.85}
+    size: {x: 0.2, y: 1.5}
+    duration: 0.35
+    turn: 0
 --- !u!1 &1456587011
 GameObject:
   m_ObjectHideFlags: 0

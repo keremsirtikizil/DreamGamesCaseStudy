@@ -15,6 +15,13 @@ namespace BlastGame.Gameplay
         public const int RocketTrailGlow = 2401;
         public const int RocketTrailCore = 2402;
 
+        /// <summary>A blast square's (TNT's) shockwave ring and bright flash. Below the fragments, so debris flies over the light.</summary>
+        public const int BlastShockwave = 2420;
+        public const int BlastFlash = 2430;
+
+        /// <summary>The puff of smoke at the centre of every break, just under its fragments.</summary>
+        public const int BreakPuffs = 2450;
+
         /// <summary>Fragments scattered by broken items.</summary>
         public const int BreakFragments = 2500;
 

@@ -7,7 +7,6 @@ namespace BlastGame.Gameplay
     [RequireComponent(typeof(SpriteRenderer))]
     public class ItemView : MonoBehaviour
     {
-        public const float RemoveDuration = 0.15f;
         public const float MergeDuration = 0.22f;
         public const float AppearDuration = 0.2f;
 
@@ -92,16 +91,13 @@ namespace BlastGame.Gameplay
         }
 
         /// <summary>
-        /// Shrinks the item away, then deletes its GameObject. The shrink is fastest at the start,
-        /// so the item visibly reacts the moment it's hit.
+        /// The item was destroyed: it disappears at once (its break particles take its place) and its GameObject is deleted.
+        /// Subclasses can add a last moment of their own (e.g. the chalice box pops its remaining chalices).
         /// </summary>
-        public virtual Tween PlayRemove()
+        public virtual void Remove()
         {
-            transform.DOComplete();
-
-            return transform.DOScale(Vector3.zero, RemoveDuration)
-                .SetEase(Ease.OutQuad)
-                .OnComplete(() => Destroy(gameObject));
+            // Unity carries out Destroy before the frame is drawn, so the item is never shown again.
+            Destroy(gameObject);
         }
 
         /// <summary>Slides into the cell where items gather (a merge or a combo), then deletes its GameObject.</summary>
