@@ -27,9 +27,6 @@ namespace BlastGame.Gameplay
         // Only this back part of the trail fades out; the rest, up to the rocket, stays at full brightness (1 = fade all along).
         private const float TrailFadePortion = 0.6f;
 
-        // A star spends this part of its life popping up to full size.
-        private const float StarGrowPortion = 0.3f;
-
         // A flame puff grows to this multiple of its size while it fades.
         private const float FlameGrowth = 1.8f;
 
@@ -62,18 +59,13 @@ namespace BlastGame.Gameplay
         [SerializeField] private float flameLifetime = 0.2f;
 
         [Header("Stars")]
-        [SerializeField] private Sprite starSprite;
-        [SerializeField] private Color starColor = new Color(1f, 1f, 0.85f, 1f);
-        [SerializeField] private int starsPerEmit = 2;
+        [SerializeField] private Sparkle star =
+            new Sparkle(new Color(1f, 1f, 0.85f, 1f), new Vector2(0.1f, 0.2f), new Vector2(0.3f, 0.55f));
 
-        [Tooltip("Star size in cells (min, max).")]
-        [SerializeField] private Vector2 starSize = new Vector2(0.1f, 0.2f);
+        [SerializeField] private int starsPerEmit = 2;
 
         [Tooltip("How far from the trail's middle line a star can appear, in cells.")]
         [SerializeField] private float starSpread = 0.3f;
-
-        [Tooltip("How long a star lives, in seconds (min, max).")]
-        [SerializeField] private Vector2 starLifetime = new Vector2(0.3f, 0.55f);
 
         private Texture2D _glowTexture;
         private Sprite _glowSprite;
@@ -190,7 +182,7 @@ namespace BlastGame.Gameplay
                 // Scattered a little to the sides of the trail and a little further behind.
                 Vector3 offset = side * (Random.Range(-starSpread, starSpread) * cellWidth)
                                  - forward * (Random.Range(0f, TailOffset) * cellWidth);
-                SpawnStar(tail + offset, cellWidth);
+                star.Play(transform, tail + offset, Vector3.zero, cellWidth, BoardSortingOrders.RocketStars);
             }
         }
 
@@ -209,23 +201,6 @@ namespace BlastGame.Gameplay
                 .SetEase(Ease.InQuad)
                 .SetLink(flameObject)
                 .OnComplete(() => Destroy(flameObject));
-        }
-
-        /// <summary>A star that pops up with a little bounce, twinkles, then fades.</summary>
-        private void SpawnStar(Vector3 position, float cellWidth)
-        {
-            float size = Random.Range(starSize.x, starSize.y) * cellWidth / starSprite.bounds.size.x;
-            float lifetime = Random.Range(starLifetime.x, starLifetime.y);
-
-            SpriteRenderer star = CreateMaskedSprite(starSprite, transform, position, 0f, BoardSortingOrders.RocketStars, starColor);
-            star.transform.localRotation = SpriteFactory.RandomRotation();
-
-            GameObject starObject = star.gameObject;
-            star.transform.DOScale(size, lifetime * StarGrowPortion).SetEase(Ease.OutBack).SetLink(starObject);
-            star.DOFade(0f, lifetime)
-                .SetEase(Ease.InQuad)
-                .SetLink(starObject)
-                .OnComplete(() => Destroy(starObject));
         }
 
         /// <summary>A sprite that is only visible inside the board mask, like everything a rocket leaves behind.</summary>

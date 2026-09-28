@@ -23,11 +23,14 @@ namespace BlastGame.Gameplay
         public const int BlastFlash = 2430;
         public const int BlastCore = 2435;
 
-        /// <summary>The puff at the centre of every break, just under its fragments.</summary>
+        /// <summary>The puff (ring) at the centre of every break, just under its fragments.</summary>
         public const int BreakPuffs = 2450;
 
         /// <summary>Fragments scattered by broken items.</summary>
         public const int BreakFragments = 2500;
+
+        /// <summary>Tiny stars bursting from the items a blast square damages, above the fragments.</summary>
+        public const int BlastStars = 2600;
 
         /// <summary>Flame puffs and stars a rocket leaves behind.</summary>
         public const int RocketFlames = 2700;

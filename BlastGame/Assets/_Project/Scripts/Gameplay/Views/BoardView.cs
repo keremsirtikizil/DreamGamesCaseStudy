@@ -18,8 +18,8 @@ namespace BlastGame.Gameplay
         // so the outer ring breaks right after the inner one.
         private const float BlastSecondsPerRing = 0.025f;
 
-        // Items above start falling a moment after the last pop, so the break is seen first.
-        private const float FallDelayAfterLastPop = 0.15f;
+        // Items start to fall this long after the gaps below them open, so falls follow the pops closely.
+        private const float FallDelayAfterEmptied = 0.05f;
 
         private const float HalfCell = 0.5f;
 
@@ -120,21 +120,23 @@ namespace BlastGame.Gameplay
 
             // When every cell is reached. A combo only goes off once its special items have slid together.
             float firstExplosionTime = result.IsCombo ? ItemView.MergeDuration : 0f;
-            ExplosionTimeline timeline = new ExplosionTimeline(result.Explosions, firstExplosionTime,
+            ExplosionTimeline explosionTimeline = new ExplosionTimeline(result.Explosions, firstExplosionTime,
                 RocketSecondsPerCell, BlastSecondsPerRing);
 
-            ScheduleHits(sequence, result, timeline);
-            SlideInto(sequence, result.ComboMembers, tappedPosition);
-            float lastPopTime = ScheduleRemovals(sequence, result, timeline);
-            ScheduleExplosions(sequence, result, timeline);
+            // When each cell is emptied, so the items above can start falling right after.
+            FallTimeline fallTimeline = new FallTimeline(FallDelayAfterEmptied);
 
-            float fallStartTime = lastPopTime + FallDelayAfterLastPop;
+            ScheduleHits(sequence, result, explosionTimeline);
+            SlideInto(sequence, result.ComboMembers, tappedPosition, fallTimeline);
+            ScheduleRemovals(sequence, result, explosionTimeline, fallTimeline);
+            ScheduleExplosions(sequence, result, explosionTimeline);
 
             // The merge goes before the falls: the new special item's view must exist, because it can fall this turn too.
-            if (result.CreatedSpecial != null)
-                fallStartTime = Mathf.Max(fallStartTime, ScheduleMerge(sequence, result, tappedPosition));
+            float specialReadyTime = result.CreatedSpecial != null
+                ? ScheduleMerge(sequence, result, tappedPosition, fallTimeline)
+                : 0f;
 
-            ScheduleFalls(sequence, result, fallStartTime);
+            ScheduleFalls(sequence, result, explosionTimeline, fallTimeline, specialReadyTime);
 
             sequence.OnComplete(() =>
             {
@@ -145,9 +147,9 @@ namespace BlastGame.Gameplay
 
         /// <summary>
         /// Items that were hit and survived react the moment the explosion reaches them.
-        /// If their look changed (a vase cracks, a chalice box door opens), they puff and shed a few fragments.
+        /// If their look changed (a vase cracks, a chalice box door opens), their damage effects play.
         /// </summary>
-        private void ScheduleHits(Sequence sequence, TurnResult result, ExplosionTimeline timeline)
+        private void ScheduleHits(Sequence sequence, TurnResult result, ExplosionTimeline explosionTimeline)
         {
             for (int i = 0; i < result.Hit.Count; i++)
             {
@@ -161,54 +163,64 @@ namespace BlastGame.Gameplay
                 Sprite sprite = spriteCatalog.GetSprite(item);
                 ParticleSet particles = spriteCatalog.GetHitParticles(item);
                 Vector3 position = GetLocalPosition(cell, item.Size);
+                bool damagedByBlast = explosionTimeline.IsFirstReachedByBlastSquare(cell, item.Size);
 
-                sequence.InsertCallback(timeline.GetReachTime(cell, item.Size), () =>
+                sequence.InsertCallback(explosionTimeline.GetReachTime(cell, item.Size), () =>
                 {
                     if (view.OnHit(sprite))
-                        _breakEffects.Play(particles, position, item.Size, cellSize.x);
+                        PlayDamage(particles, position, item.Size, damagedByBlast);
                 });
             }
         }
 
         /// <summary>
-        /// Removed items vanish the moment the explosion reaches them, and their break takes their place in the same instant.
-        /// Returns the time of the last pop.
+        /// Removed items vanish the moment the explosion reaches them, and their damage effects take their place in the same instant.
+        /// Their cells are marked as emptied at that moment, so the items above can follow right after.
         /// </summary>
-        private float ScheduleRemovals(Sequence sequence, TurnResult result, ExplosionTimeline timeline)
+        private void ScheduleRemovals(Sequence sequence, TurnResult result, ExplosionTimeline explosionTimeline, FallTimeline fallTimeline)
         {
-            float lastPopTime = 0f;
-
             for (int i = 0; i < result.Removed.Count; i++)
             {
                 Item item = result.Removed[i];
+                float popTime = explosionTimeline.GetReachTime(item.Position, item.Size);
+                fallTimeline.MarkEmptied(item.Position, item.Size, popTime);
 
                 if (!_views.TryGetValue(item, out ItemView view))
                     continue;
 
-                float popTime = timeline.GetReachTime(item.Position, item.Size);
                 ParticleSet particles = spriteCatalog.GetBreakParticles(item);
                 Vector3 position = GetLocalPosition(item.Position, item.Size);
+                bool damagedByBlast = explosionTimeline.IsFirstReachedByBlastSquare(item.Position, item.Size);
 
                 sequence.InsertCallback(popTime, () =>
                 {
                     view.Remove();
-                    _breakEffects.Play(particles, position, item.Size, cellSize.x);
+                    PlayDamage(particles, position, item.Size, damagedByBlast);
                 });
 
-                lastPopTime = Mathf.Max(lastPopTime, popTime);
                 _views.Remove(item);
             }
+        }
 
-            return lastPopTime;
+        /// <summary>
+        /// The effects of an item breaking or visibly cracking: its puff and fragments,
+        /// plus tiny stars from its centre when a blast square (TNT) did it.
+        /// </summary>
+        private void PlayDamage(ParticleSet particles, Vector3 position, Vector2Int itemSize, bool damagedByBlast)
+        {
+            _breakEffects.Play(particles, position, itemSize, cellSize.x);
+
+            if (damagedByBlast)
+                _blastEffects.PlayDamageStars(position, itemSize, cellSize.x);
         }
 
         /// <summary>Every explosion, the moment it goes off, fires its rockets and flashes its blast squares.</summary>
-        private void ScheduleExplosions(Sequence sequence, TurnResult result, ExplosionTimeline timeline)
+        private void ScheduleExplosions(Sequence sequence, TurnResult result, ExplosionTimeline explosionTimeline)
         {
             for (int i = 0; i < result.Explosions.Count; i++)
             {
                 Explosion explosion = result.Explosions[i].Explosion;
-                float startTime = timeline.GetStartTime(explosion);
+                float startTime = explosionTimeline.GetStartTime(explosion);
 
                 for (int j = 0; j < explosion.RocketLines.Count; j++)
                     LaunchRocket(sequence, explosion.RocketLines[j], startTime);
@@ -219,22 +231,33 @@ namespace BlastGame.Gameplay
         }
 
         /// <summary>A big cube group slides into the tapped cell, then the new special item pops out there. Returns when it has fully appeared.</summary>
-        private float ScheduleMerge(Sequence sequence, TurnResult result, Vector3 tappedPosition)
+        private float ScheduleMerge(Sequence sequence, TurnResult result, Vector3 tappedPosition, FallTimeline fallTimeline)
         {
-            SlideInto(sequence, result.Merged, tappedPosition);
+            SlideInto(sequence, result.Merged, tappedPosition, fallTimeline);
 
             ItemView specialView = CreateView(result.CreatedSpecial, tappedPosition);
             sequence.Insert(ItemView.MergeDuration, specialView.PlayAppear());
             return ItemView.MergeDuration + ItemView.AppearDuration;
         }
 
-        /// <summary>Items fall into the gaps and new cubes drop in from above, all starting at 'startTime'.</summary>
-        private void ScheduleFalls(Sequence sequence, TurnResult result, float startTime)
+        /// <summary>
+        /// Items fall into the gaps and new cubes drop in from above. Each one starts right after the gaps below it opened,
+        /// but never before its own hit (a vase cracks first, then falls) nor, for a new special item, before it has appeared.
+        /// </summary>
+        private void ScheduleFalls(Sequence sequence, TurnResult result, ExplosionTimeline explosionTimeline,
+            FallTimeline fallTimeline, float specialReadyTime)
         {
             for (int i = 0; i < result.Falls.Count; i++)
             {
                 ItemMove move = result.Falls[i];
                 ItemView view = _views[move.Item];
+
+                float startTime = Mathf.Max(fallTimeline.GetStartTime(move.From),
+                    explosionTimeline.GetReachTime(move.From, move.Item.Size));
+
+                if (move.Item == result.CreatedSpecial)
+                    startTime = Mathf.Max(startTime, specialReadyTime);
+
                 sequence.Insert(startTime, view.PlayFall(GetLocalPosition(move.To, move.Item.Size), move.Distance));
             }
 
@@ -242,15 +265,20 @@ namespace BlastGame.Gameplay
             {
                 ItemMove move = result.Spawns[i];
                 ItemView view = CreateView(move.Item, GetLocalPosition(move.From, move.Item.Size));
-                sequence.Insert(startTime, view.PlayFall(GetLocalPosition(move.To, move.Item.Size), move.Distance));
+                sequence.Insert(fallTimeline.GetStartTime(move.From), view.PlayFall(GetLocalPosition(move.To, move.Item.Size), move.Distance));
             }
         }
 
-        /// <summary>Slides items into 'target' (merges and combos), after which their views are deleted.</summary>
-        private void SlideInto<T>(Sequence sequence, IReadOnlyList<T> items, Vector3 target) where T : Item
+        /// <summary>
+        /// Slides items into 'target' (merges and combos), after which their views are deleted.
+        /// Their cells count as emptied once the slide is over.
+        /// </summary>
+        private void SlideInto<T>(Sequence sequence, IReadOnlyList<T> items, Vector3 target, FallTimeline fallTimeline) where T : Item
         {
             for (int i = 0; i < items.Count; i++)
             {
+                fallTimeline.MarkEmptied(items[i].Position, items[i].Size, ItemView.MergeDuration);
+
                 if (_views.TryGetValue(items[i], out ItemView view))
                 {
                     sequence.Insert(0f, view.PlayMergeInto(target));

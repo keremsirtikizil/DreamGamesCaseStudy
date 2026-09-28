@@ -2024,7 +2024,7 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 278ed08d4b1744d6180121e1c2142d0e, type: 3}
     color: {r: 1, g: 1, b: 1, a: 0.9}
     material: {fileID: 0}
-    size: {x: 0.1, y: 0.6}
+    size: {x: 0.5, y: 1.1}
     duration: 0.35
     turn: 30
   fragmentsPerCell: 5
@@ -2057,12 +2057,13 @@ MonoBehaviour:
   flameOuterColor: {r: 1, g: 0.72, b: 0.1, a: 1}
   flameSize: 0.55
   flameLifetime: 0.2
-  starSprite: {fileID: 21300000, guid: 7685573b09fc947e8a2bbc6c4f652240, type: 3}
-  starColor: {r: 1, g: 1, b: 0.85, a: 1}
+  star:
+    sprite: {fileID: 21300000, guid: 7685573b09fc947e8a2bbc6c4f652240, type: 3}
+    color: {r: 1, g: 1, b: 0.85, a: 1}
+    size: {x: 0.1, y: 0.2}
+    lifetime: {x: 0.3, y: 0.55}
   starsPerEmit: 2
-  starSize: {x: 0.1, y: 0.2}
   starSpread: 0.3
-  starLifetime: {x: 0.3, y: 0.55}
 --- !u!114 &1440493422
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2096,6 +2097,13 @@ MonoBehaviour:
     size: {x: 0.4, y: 1.1}
     duration: 0.3
     turn: -30
+  damageStar:
+    sprite: {fileID: 21300000, guid: 7685573b09fc947e8a2bbc6c4f652240, type: 3}
+    color: {r: 1, g: 1, b: 0.9, a: 1}
+    size: {x: 0.05, y: 0.1}
+    lifetime: {x: 0.25, y: 0.4}
+  damageStarsPerCell: 4
+  damageStarReach: 0.4
 --- !u!1 &1456587011
 GameObject:
   m_ObjectHideFlags: 0

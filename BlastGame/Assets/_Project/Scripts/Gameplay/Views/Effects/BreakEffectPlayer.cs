@@ -20,10 +20,12 @@ namespace BlastGame.Gameplay
         private const float MaxStartTilt = 20f;
         private const float MaxSpin = 540f;
 
+        // Default size tuned to the ring art, whose ring sits at about 70% of its image:
+        // the visible ring grows from half a cube to 90% of a cube.
         [Tooltip("A puff at the centre of every break, under the fragments. It starts small and grows. " +
                  "Sizes are relative to the item's width.")]
         [SerializeField] private ExpandingSprite puff =
-            new ExpandingSprite(new Color(1f, 1f, 1f, 0.9f), new Vector2(0.1f, 0.6f), 0.35f, 30f);
+            new ExpandingSprite(new Color(1f, 1f, 1f, 0.9f), new Vector2(0.7f, 1.3f), 0.35f, 30f);
 
         [Tooltip("Random Burst sets: fragments per cell the item covers (a 2x2 item gets 4 times as many).")]
         [SerializeField] private int fragmentsPerCell = 5;

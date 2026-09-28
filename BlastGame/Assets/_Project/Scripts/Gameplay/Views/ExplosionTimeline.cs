@@ -7,6 +7,7 @@ namespace BlastGame.Gameplay
     /// Works out when each cell is reached by a turn's explosions, so items are damaged the moment it happens:
     /// a rocket reaches a cell as soon as its nose touches it, a blast square (TNT) spreads ring by ring from its centre,
     /// and a special item caught by an explosion goes off the moment it is reached.
+    /// It also remembers whether a rocket or a blast square got to each cell first, so the view can show the right effect.
     /// Any special item or combo built from rocket lines and blast squares is timed correctly without changing this class.
     /// </summary>
     public class ExplosionTimeline
@@ -18,6 +19,7 @@ namespace BlastGame.Gameplay
         private const float RocketNoseLead = RocketEffectPlayer.HalfSizeInCells * 0.5f + HalfCell;
 
         private readonly Dictionary<Vector2Int, float> _reachTimes = new Dictionary<Vector2Int, float>();
+        private readonly HashSet<Vector2Int> _reachedByBlastSquare = new HashSet<Vector2Int>();
         private readonly Dictionary<Explosion, float> _startTimes = new Dictionary<Explosion, float>();
         private readonly float _firstStartTime;
         private readonly float _rocketSecondsPerCell;
@@ -51,18 +53,36 @@ namespace BlastGame.Gameplay
         /// </summary>
         public float GetReachTime(Vector2Int cell, Vector2Int size)
         {
+            return TryGetFirstReachedCell(cell, size, out Vector2Int firstCell) ? _reachTimes[firstCell] : _firstStartTime;
+        }
+
+        /// <summary>Whether the part of an explosion that reached this item first was a blast square (TNT) rather than a rocket.</summary>
+        public bool IsFirstReachedByBlastSquare(Vector2Int cell, Vector2Int size)
+        {
+            return TryGetFirstReachedCell(cell, size, out Vector2Int firstCell) && _reachedByBlastSquare.Contains(firstCell);
+        }
+
+        /// <summary>The item's cell that an explosion reached first; false if none of its cells was reached.</summary>
+        private bool TryGetFirstReachedCell(Vector2Int cell, Vector2Int size, out Vector2Int firstCell)
+        {
+            firstCell = cell;
             float earliest = float.MaxValue;
 
             for (int y = cell.y; y < cell.y + size.y; y++)
             {
                 for (int x = cell.x; x < cell.x + size.x; x++)
                 {
-                    if (_reachTimes.TryGetValue(new Vector2Int(x, y), out float time))
-                        earliest = Mathf.Min(earliest, time);
+                    Vector2Int covered = new Vector2Int(x, y);
+
+                    if (_reachTimes.TryGetValue(covered, out float time) && time < earliest)
+                    {
+                        earliest = time;
+                        firstCell = covered;
+                    }
                 }
             }
 
-            return earliest < float.MaxValue ? earliest : _firstStartTime;
+            return earliest < float.MaxValue;
         }
 
         private void AddExplosion(ExplosionRecord record)
@@ -76,27 +96,44 @@ namespace BlastGame.Gameplay
             for (int i = 0; i < cells.Count; i++)
             {
                 Vector2Int cell = cells[i];
-                float time = startTime + GetTravelTime(cell, record.Explosion);
+                float time = startTime + GetTravelTime(cell, record.Explosion, out bool byBlastSquare);
 
                 // Several explosions can reach the same cell; the earliest one counts.
-                if (!_reachTimes.TryGetValue(cell, out float existing) || time < existing)
-                    _reachTimes[cell] = time;
+                if (_reachTimes.TryGetValue(cell, out float existing) && time >= existing)
+                    continue;
+
+                _reachTimes[cell] = time;
+
+                if (byBlastSquare)
+                    _reachedByBlastSquare.Add(cell);
+                else
+                    _reachedByBlastSquare.Remove(cell);
             }
         }
 
-        /// <summary>How long after going off the explosion touches 'cell': the quickest of its parts that covers it.</summary>
-        private float GetTravelTime(Vector2Int cell, Explosion explosion)
+        /// <summary>
+        /// How long after going off the explosion touches 'cell': the quickest of its parts that covers it.
+        /// 'byBlastSquare' tells whether that quickest part was a blast square rather than a rocket.
+        /// </summary>
+        private float GetTravelTime(Vector2Int cell, Explosion explosion, out bool byBlastSquare)
         {
             float quickest = float.MaxValue;
+            byBlastSquare = false;
 
             for (int i = 0; i < explosion.RocketLines.Count; i++)
             {
                 RocketLine line = explosion.RocketLines[i];
 
-                if (IsOnLine(cell, line))
+                if (!IsOnLine(cell, line))
+                    continue;
+
+                float cellsToTravel = Mathf.Max(0f, DistanceAlongLine(cell, line) - RocketNoseLead);
+                float time = cellsToTravel * _rocketSecondsPerCell;
+
+                if (time < quickest)
                 {
-                    float cellsToTravel = Mathf.Max(0f, DistanceAlongLine(cell, line) - RocketNoseLead);
-                    quickest = Mathf.Min(quickest, cellsToTravel * _rocketSecondsPerCell);
+                    quickest = time;
+                    byBlastSquare = false;
                 }
             }
 
@@ -105,8 +142,16 @@ namespace BlastGame.Gameplay
                 BlastSquare square = explosion.BlastSquares[i];
                 int ring = SquareRingDistance(cell, square.Center);
 
-                if (ring <= square.Radius)
-                    quickest = Mathf.Min(quickest, ring * _blastSecondsPerRing);
+                if (ring > square.Radius)
+                    continue;
+
+                float time = ring * _blastSecondsPerRing;
+
+                if (time < quickest)
+                {
+                    quickest = time;
+                    byBlastSquare = true;
+                }
             }
 
             // Every cell of an explosion comes from one of its parts; this only guards against a new kind of part.
