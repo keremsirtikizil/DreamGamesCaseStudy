@@ -21,6 +21,10 @@ namespace BlastGame.Gameplay
         // Items start to fall this long after the gaps below them open, so falls follow the pops closely.
         private const float FallDelayAfterEmptied = 0.05f;
 
+        // Items above a rocket's lane start to fall this long after that rocket has completely left the board
+        // (0 = the moment it's gone). Its exact exit time is worked out from its flight, so no per-case tuning is needed.
+        private const float FallDelayAfterRocketLeaves = 0f;
+
         private const float HalfCell = 0.5f;
 
         // A big turn can pop ~90 items (a ring, stars and a few fragments each, 3-4 tweens per piece)
@@ -129,7 +133,7 @@ namespace BlastGame.Gameplay
             ScheduleHits(sequence, result, explosionTimeline);
             SlideInto(sequence, result.ComboMembers, tappedPosition, fallTimeline);
             ScheduleRemovals(sequence, result, explosionTimeline, fallTimeline);
-            ScheduleExplosions(sequence, result, explosionTimeline);
+            ScheduleExplosions(sequence, result, explosionTimeline, fallTimeline);
 
             // The merge goes before the falls: the new special item's view must exist, because it can fall this turn too.
             float specialReadyTime = result.CreatedSpecial != null
@@ -206,8 +210,11 @@ namespace BlastGame.Gameplay
             }
         }
 
-        /// <summary>Every explosion, the moment it goes off, fires its rockets and flashes its blast squares.</summary>
-        private void ScheduleExplosions(Sequence sequence, TurnResult result, ExplosionTimeline explosionTimeline)
+        /// <summary>
+        /// Every explosion, the moment it goes off, fires its rockets and flashes its blast squares.
+        /// Nothing above a rocket's lane falls until that rocket has left the board.
+        /// </summary>
+        private void ScheduleExplosions(Sequence sequence, TurnResult result, ExplosionTimeline explosionTimeline, FallTimeline fallTimeline)
         {
             for (int i = 0; i < result.Explosions.Count; i++)
             {
@@ -215,11 +222,33 @@ namespace BlastGame.Gameplay
                 float startTime = explosionTimeline.GetStartTime(explosion);
 
                 for (int j = 0; j < explosion.RocketLines.Count; j++)
-                    LaunchRocket(sequence, explosion.RocketLines[j], startTime);
+                {
+                    RocketLine line = explosion.RocketLines[j];
+                    float leftBoardTime = LaunchRocket(sequence, line, startTime);
+                    HoldRocketLane(fallTimeline, line, leftBoardTime + FallDelayAfterRocketLeaves);
+                }
 
                 for (int j = 0; j < explosion.BlastSquares.Count; j++)
                     FlashBlastSquare(sequence, explosion.BlastSquares[j], startTime);
             }
+        }
+
+        /// <summary>
+        /// Holds back everything above a rocket's lane until 'time': for a horizontal rocket, the items above its row
+        /// in every column; for a vertical rocket, its whole column. Falling items then never cross a flying rocket.
+        /// </summary>
+        private void HoldRocketLane(FallTimeline fallTimeline, RocketLine line, float time)
+        {
+            if (line.Direction == RocketDirection.Horizontal)
+            {
+                for (int x = 0; x < _board.Width; x++)
+                    fallTimeline.HoldFrom(new Vector2Int(x, line.Start.y), time);
+
+                return;
+            }
+
+            // A hold covers its cell and everything above it, so holding the bottom cell holds the whole column.
+            fallTimeline.HoldFrom(new Vector2Int(line.Start.x, 0), time);
         }
 
         /// <summary>
@@ -304,9 +333,9 @@ namespace BlastGame.Gameplay
 
         /// <summary>
         /// A rocket splits into two halves that fly apart from its start cell at one cell per RocketSecondsPerCell,
-        /// each until it has completely left the board.
+        /// each until it has completely left the board. Returns when both halves are gone.
         /// </summary>
-        private void LaunchRocket(Sequence sequence, RocketLine line, float startTime)
+        private float LaunchRocket(Sequence sequence, RocketLine line, float startTime)
         {
             bool horizontal = line.Direction == RocketDirection.Horizontal;
             int boardLength = horizontal ? _board.Width : _board.Height;
@@ -321,6 +350,8 @@ namespace BlastGame.Gameplay
             Vector3 start = GetLocalPosition(line.Start, Vector2Int.one);
             LaunchRocketHalf(sequence, spriteCatalog.GetRocketHalf(line.Direction, true), start, cellStep, cellsForward, startTime);
             LaunchRocketHalf(sequence, spriteCatalog.GetRocketHalf(line.Direction, false), start, -cellStep, cellsBackward, startTime);
+
+            return startTime + Mathf.Max(cellsForward, cellsBackward) * RocketSecondsPerCell;
         }
 
         private void LaunchRocketHalf(Sequence sequence, Sprite sprite, Vector3 from, Vector3 cellStep, float cells, float startTime)
