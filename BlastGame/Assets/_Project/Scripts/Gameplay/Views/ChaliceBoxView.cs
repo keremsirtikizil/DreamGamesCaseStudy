@@ -1,25 +1,26 @@
 using System.Collections.Generic;
-using DG.Tweening;
 using UnityEngine;
 
 namespace BlastGame.Gameplay
 {
     /// <summary>
     /// The chalice box: once its door is open, the chalices still to collect stand on its two shelves.
-    /// Every chalice collected pops off from a random spot with a spin, and when the last one is gone the box breaks.
+    /// Every chalice collected pops off from a random spot, hops, spins and falls off the screen,
+    /// and when the last one is gone the box breaks.
     /// </summary>
     public class ChaliceBoxView : ItemView
     {
         private const int ChalicesPerShelf = 5;
-        private const float PopHeight = 0.9f;
-        private const float PopUpDuration = 0.22f;
-        private const float PopFallDuration = 0.45f;
-        private const float PopFallDistance = 2.5f;
-        private const float PopSideways = 0.6f;
 
-        // A popped chalice spins one to two full turns, in a random direction (degrees).
-        private const float MinPopSpin = 360f;
-        private const float MaxPopSpin = 720f;
+        // A popped chalice hops this high above its shelf before gravity pulls it down and off the screen.
+        private const float PopHeight = 0.9f;
+
+        // Popped chalices drift sideways up to this fast, in units per second (either way).
+        private const float PopSidewaysSpeed = 1f;
+
+        // A popped chalice spins one to two turns a second, in a random direction (degrees per second).
+        private const float MinPopSpinSpeed = 360f;
+        private const float MaxPopSpinSpeed = 720f;
 
         [SerializeField] private Sprite chaliceSprite;
 
@@ -123,32 +124,26 @@ namespace BlastGame.Gameplay
                 PopRandomChalice();
         }
 
-        /// <summary>A random chalice from the shelves hops up, spins and falls away.</summary>
+        /// <summary>A random chalice from the shelves hops up, spins and falls off the screen.</summary>
         private void PopRandomChalice()
         {
             int index = Random.Range(0, _chalices.Count);
             SpriteRenderer chalice = _chalices[index];
             _chalices.RemoveAt(index);
 
-            // Move it out of the box (keeping its place on screen), so it survives the box being destroyed.
-            Transform chaliceTransform = chalice.transform;
-            chaliceTransform.SetParent(transform.parent, true);
+            // Move it out of the box (keeping its place on screen), so it survives the box being destroyed,
+            // and free it from the board mask, so it can fall past the frame and off the screen.
+            chalice.transform.SetParent(transform.parent, true);
             chalice.enabled = true;
+            chalice.maskInteraction = SpriteMaskInteraction.None;
             chalice.sortingOrder = BoardSortingOrders.PoppedChalices;
 
-            GameObject chaliceObject = chalice.gameObject;
-            Vector3 start = chaliceTransform.localPosition;
-            float totalDuration = PopUpDuration + PopFallDuration;
-            float sideways = Random.Range(-PopSideways, PopSideways);
-            float spin = (Random.value < 0.5f ? -1f : 1f) * Random.Range(MinPopSpin, MaxPopSpin);
+            // Thrown up just fast enough to hop PopHeight, drifting a little sideways and spinning.
+            float upwardSpeed = Mathf.Sqrt(2f * DebrisMotion.Gravity * PopHeight);
+            Vector2 velocity = new Vector2(Random.Range(-PopSidewaysSpeed, PopSidewaysSpeed), upwardSpeed);
+            float spin = (Random.value < 0.5f ? -1f : 1f) * Random.Range(MinPopSpinSpeed, MaxPopSpinSpeed);
 
-            Sequence sequence = DOTween.Sequence().SetLink(chaliceObject);
-            sequence.Append(chaliceTransform.DOLocalMoveY(start.y + PopHeight, PopUpDuration).SetEase(Ease.OutQuad));
-            sequence.Append(chaliceTransform.DOLocalMoveY(start.y + PopHeight - PopFallDistance, PopFallDuration).SetEase(Ease.InQuad));
-            sequence.Insert(0f, chaliceTransform.DOLocalMoveX(start.x + sideways, totalDuration).SetEase(Ease.Linear));
-            sequence.Insert(0f, chaliceTransform.DOLocalRotate(new Vector3(0f, 0f, spin), totalDuration, RotateMode.FastBeyond360));
-            sequence.Insert(PopUpDuration, chalice.DOFade(0f, PopFallDuration).SetEase(Ease.InQuad));
-            sequence.OnComplete(() => Destroy(chaliceObject));
+            DebrisMotion.Throw(chalice, velocity, spin);
         }
     }
 }
