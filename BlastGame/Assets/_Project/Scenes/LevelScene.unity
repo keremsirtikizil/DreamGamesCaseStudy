@@ -268,6 +268,7 @@ GameObject:
   - component: {fileID: 200907659}
   - component: {fileID: 200907658}
   - component: {fileID: 200907657}
+  - component: {fileID: 200907660}
   m_Layer: 5
   m_Name: CloseButton
   m_TagString: Untagged
@@ -376,6 +377,21 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 200907655}
   m_CullTransparentMesh: 1
+--- !u!114 &200907660
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 200907655}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f13c384828564eaeb41fecca7a13992, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BlastGame.UI.ButtonPressEffect
+  pressedScale: {x: 1.05, y: 0.9}
+  pressDuration: 0.08
+  releaseDuration: 0.25
 --- !u!1 &266696787
 GameObject:
   m_ObjectHideFlags: 0
@@ -2336,6 +2352,7 @@ GameObject:
   - component: {fileID: 1581676538}
   - component: {fileID: 1581676537}
   - component: {fileID: 1581676536}
+  - component: {fileID: 1581676539}
   m_Layer: 5
   m_Name: TryAgainButton
   m_TagString: Untagged
@@ -2447,6 +2464,21 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1581676534}
   m_CullTransparentMesh: 1
+--- !u!114 &1581676539
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1581676534}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f13c384828564eaeb41fecca7a13992, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BlastGame.UI.ButtonPressEffect
+  pressedScale: {x: 1.05, y: 0.9}
+  pressDuration: 0.08
+  releaseDuration: 0.25
 --- !u!1 &1632857823
 GameObject:
   m_ObjectHideFlags: 0

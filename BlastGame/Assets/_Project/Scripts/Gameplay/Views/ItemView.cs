@@ -10,8 +10,9 @@ namespace BlastGame.Gameplay
         public const float MergeDuration = 0.22f;
         public const float AppearDuration = 0.2f;
 
-        private const float MinFallDuration = 0.12f;
-        private const float FallDurationPerCell = 0.06f;
+        // Falling items speed up like real gravity, in cells per second squared (measured on Royal Match):
+        // a 1-cell drop takes about 0.28 s, 2 cells 0.4 s, 8 cells 0.8 s. Lower = slower falls.
+        private const float FallGravity = 25f;
 
         // A small bump when a hit changes the item's look (e.g. a vase cracks), relative to its size.
         private const float HitBumpSize = 0.15f;
@@ -119,12 +120,17 @@ namespace BlastGame.Gameplay
             return transform.DOScale(_baseScale, AppearDuration).SetEase(Ease.OutBack);
         }
 
-        /// <summary>Falls to a new position, speeding up like gravity, then squashes a little on landing.</summary>
+        /// <summary>
+        /// Falls 'cells' cells to a new position under gravity: it starts at rest and speeds up evenly, so a longer drop
+        /// takes longer but not proportionally. Then it squashes a little on landing.
+        /// </summary>
         public Tween PlayFall(Vector3 targetLocalPosition, int cells)
         {
             UpdateSortingOrder();
 
-            float duration = MinFallDuration + FallDurationPerCell * cells;
+            // From rest under constant gravity: distance = gravity * time^2 / 2, so time = sqrt(2 * distance / gravity).
+            // The InQuad ease is exactly that motion (it starts at rest and speeds up evenly).
+            float duration = Mathf.Sqrt(2f * cells / FallGravity);
             Vector3 squash = new Vector3(_baseScale.x * LandingSquashSize, -_baseScale.y * LandingSquashSize, 0f);
 
             Sequence sequence = DOTween.Sequence();
