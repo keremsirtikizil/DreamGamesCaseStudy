@@ -127,8 +127,11 @@ namespace BlastGame.Gameplay
             return _board.IsInside(cell);
         }
 
-        /// <summary>Animates everything that happened in one turn, then calls onComplete.</summary>
-        public void PlayTurn(TurnResult result, Action onComplete)
+        /// <summary>
+        /// Animates everything that happened in one turn, then calls onComplete once the board has settled.
+        /// For each goal in 'completedGoals', 'onGoalCompleted' is called the moment its last obstacle breaks on screen.
+        /// </summary>
+        public void PlayTurn(TurnResult result, IReadOnlyList<Goal> completedGoals, Action<Goal> onGoalCompleted, Action onComplete)
         {
             Sequence sequence = DOTween.Sequence().SetLink(gameObject);
             Vector3 tappedPosition = GetLocalPosition(result.TappedCell, Vector2Int.one);
@@ -144,6 +147,7 @@ namespace BlastGame.Gameplay
             ScheduleHits(sequence, result, explosionTimeline);
             SlideInto(sequence, result.ComboMembers, tappedPosition, fallTimeline);
             ScheduleRemovals(sequence, result, explosionTimeline, fallTimeline);
+            ScheduleCompletedGoals(sequence, result, explosionTimeline, completedGoals, onGoalCompleted);
             ScheduleExplosions(sequence, result, explosionTimeline, fallTimeline);
 
             // Only a combo with an explosive (a TNT) really explodes; rockets on their own just fly.
@@ -238,6 +242,31 @@ namespace BlastGame.Gameplay
         }
 
         /// <summary>
+        /// A goal can only be completed by its last obstacle breaking (a vase or stone breaks; a chalice box breaks when its
+        /// last chalice is collected), so every obstacle of a goal completed this turn breaks this turn. Its completion is
+        /// shown the moment the last of them breaks on screen.
+        /// </summary>
+        private static void ScheduleCompletedGoals(Sequence sequence, TurnResult result, ExplosionTimeline explosionTimeline,
+            IReadOnlyList<Goal> completedGoals, Action<Goal> onGoalCompleted)
+        {
+            for (int g = 0; g < completedGoals.Count; g++)
+            {
+                Goal goal = completedGoals[g];
+                float lastBreakTime = 0f;
+
+                for (int i = 0; i < result.Removed.Count; i++)
+                {
+                    Item item = result.Removed[i];
+
+                    if (item.GetType() == goal.ObstacleType)
+                        lastBreakTime = Mathf.Max(lastBreakTime, explosionTimeline.GetReachTime(item.Position, item.Size));
+                }
+
+                sequence.InsertCallback(lastBreakTime, () => onGoalCompleted?.Invoke(goal));
+            }
+        }
+
+        /// <summary>
         /// Every explosion, the moment it goes off, fires its rockets and flashes (and shakes) its blast squares.
         /// Nothing above a rocket's lane falls until that rocket has left the board.
         /// </summary>
@@ -309,6 +338,7 @@ namespace BlastGame.Gameplay
         /// Items fall into the gaps and new cubes drop in from above, each right after the gaps below it opened.
         /// An item that has to finish something first (crack from its own hit, or appear as a new special item)
         /// holds back itself and everything above it in its column, so falling items stay in order and never overlap.
+        /// New cubes wait completely above the frame, so nothing of them shows until they drop in.
         /// </summary>
         private void ScheduleFalls(Sequence sequence, TurnResult result, ExplosionTimeline explosionTimeline,
             FallTimeline fallTimeline, float specialReadyTime)
@@ -332,12 +362,28 @@ namespace BlastGame.Gameplay
                 sequence.Insert(fallTimeline.GetStartTime(move.From), view.PlayFall(GetLocalPosition(move.To, move.Item.Size), move.Distance));
             }
 
+            // The refill stack waits a few whole cells higher than the model places it, out of sight above the frame;
+            // counting those cells in the fall keeps new cubes falling at the same speed as everything else.
+            int spawnLiftCells = GetSpawnLiftCells();
+            Vector3 spawnLift = new Vector3(0f, spawnLiftCells * cellSize.y, 0f);
+
             for (int i = 0; i < result.Spawns.Count; i++)
             {
                 ItemMove move = result.Spawns[i];
-                ItemView view = CreateView(move.Item, GetLocalPosition(move.From, move.Item.Size));
-                sequence.Insert(fallTimeline.GetStartTime(move.From), view.PlayFall(GetLocalPosition(move.To, move.Item.Size), move.Distance));
+                ItemView view = CreateView(move.Item, GetLocalPosition(move.From, move.Item.Size) + spawnLift);
+                sequence.Insert(fallTimeline.GetStartTime(move.From),
+                    view.PlayFall(GetLocalPosition(move.To, move.Item.Size), move.Distance + spawnLiftCells));
             }
+        }
+
+        /// <summary>
+        /// How many whole cells higher than their spot in the refill stack new cubes wait: enough to clear the frame's
+        /// padding plus up to half a cell of art sticking out of a cell (cube art is taller than a cell), so no part of
+        /// a waiting cube shows inside the board mask.
+        /// </summary>
+        private int GetSpawnLiftCells()
+        {
+            return Mathf.CeilToInt((framePadding + cellSize.y * HalfCell) / cellSize.y);
         }
 
         /// <summary>

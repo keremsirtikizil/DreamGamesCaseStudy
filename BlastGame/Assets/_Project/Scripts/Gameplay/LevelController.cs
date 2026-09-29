@@ -11,8 +11,8 @@ namespace BlastGame.Gameplay
         [SerializeField] private BoardView boardView;
         [SerializeField] private BoardInput boardInput;
         [SerializeField] private TopBarView topBar;
-        [SerializeField] private CelebrationView celebration; 
-        [SerializeField] private FailPopupView failPopup;     
+        [SerializeField] private CelebrationView celebration;
+        [SerializeField] private FailPopupView failPopup;
 
         [Tooltip("Every special item a large cube group can turn into. Order doesn't matter.")]
         [SerializeField] private List<SpecialItemRecipe> specialItemRecipes = new List<SpecialItemRecipe>();
@@ -79,15 +79,19 @@ namespace BlastGame.Gameplay
             _session.SpendMove();
             topBar.RefreshMoves();
 
+            // The board is already in its final state, so the goals and the outcome are known now. A goal this turn
+            // completes shows its check mark the moment its last obstacle breaks on screen; everything else waits
+            // until the board has settled.
+            IReadOnlyList<Goal> completedGoals = _session.EndTurn();
+
             _isAnimating = true;
-            boardView.PlayTurn(result, OnTurnAnimated);
+            boardView.PlayTurn(result, completedGoals, topBar.ShowGoalCompleted, OnTurnAnimated);
         }
 
+        /// <summary>The board has settled: the goals show their new counts, and the level ends if it has been won or lost.</summary>
         private void OnTurnAnimated()
         {
             _isAnimating = false;
-
-            _session.EndTurn();
             topBar.RefreshGoals();
 
             if (_session.Outcome == LevelOutcome.Won)
@@ -96,7 +100,6 @@ namespace BlastGame.Gameplay
                 OnLevelLost();
         }
 
-        
         private void OnLevelWon()
         {
             // Save first, so the progress is kept even if the player quits during the celebration.
@@ -104,7 +107,6 @@ namespace BlastGame.Gameplay
             celebration.Play(SceneLoader.LoadMain);
         }
 
-        
         private void OnLevelLost()
         {
             failPopup.Show(_level.LevelNumber, SceneLoader.LoadLevel, SceneLoader.LoadMain);

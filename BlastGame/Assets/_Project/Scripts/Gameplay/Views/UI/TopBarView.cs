@@ -56,7 +56,17 @@ namespace BlastGame.Gameplay
             movesText.transform.DOPunchScale(Vector3.one * BumpStrength, BumpDuration, BumpVibrato, BumpElasticity);
         }
 
-        /// <summary>Each goal view shows its goal's current count (bumping only if it changed).</summary>
+        /// <summary>Shows a goal as done right away, with its check mark (the moment its last obstacle breaks on screen).</summary>
+        public void ShowGoalCompleted(Goal goal)
+        {
+            for (int i = 0; i < _goalViews.Count; i++)
+            {
+                if (_goalViews[i].Shows(goal))
+                    _goalViews[i].ShowCompleted();
+            }
+        }
+
+        /// <summary>Once the board has settled, each goal view shows its goal's current count (bumping only if it changed).</summary>
         public void RefreshGoals()
         {
             for (int i = 0; i < _goalViews.Count; i++)

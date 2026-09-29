@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace BlastGame.Gameplay
 {
     public enum LevelOutcome
@@ -32,17 +34,20 @@ namespace BlastGame.Gameplay
         }
 
         /// <summary>
-        /// Called once a turn has settled: recounts the goals and decides whether the level is over.
-        /// Winning is checked first, so clearing the last obstacle with the last move still wins.
+        /// Called right after a turn is resolved (the board is already in its final state): recounts the goals and
+        /// decides whether the level is over. Winning is checked first, so clearing the last obstacle with the last move
+        /// still wins. Returns the goals this turn completed.
         /// </summary>
-        public void EndTurn()
+        public IReadOnlyList<Goal> EndTurn()
         {
-            Goals.Recount(_board);
+            IReadOnlyList<Goal> completedGoals = Goals.Recount(_board);
 
             if (Goals.AllComplete)
                 Outcome = LevelOutcome.Won;
             else if (!Moves.HasMovesLeft)
                 Outcome = LevelOutcome.Lost;
+
+            return completedGoals;
         }
     }
 }

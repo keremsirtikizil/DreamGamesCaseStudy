@@ -63,28 +63,46 @@ namespace BlastGame.Gameplay
             UpdateDisplay();
         }
 
+        /// <summary>Whether this view shows this goal.</summary>
+        public bool Shows(Goal goal)
+        {
+            return _goal == goal;
+        }
+
+        /// <summary>The goal has just been finished on screen (its last obstacle broke): the check mark drops in right away.</summary>
+        public void ShowCompleted()
+        {
+            ShowRemaining(0);
+        }
+
         /// <summary>
-        /// Shows the goal's current count if it changed: the check mark drops in the moment the goal is done,
-        /// any other change gives the goal a small bump.
+        /// Shows the goal's current count once the board has settled, with a small bump if it changed.
+        /// A goal that already shows its check mark is left as it is.
         /// </summary>
         public void Refresh()
         {
-            if (_goal.Remaining == _shownRemaining)
+            ShowRemaining(_goal.Remaining);
+        }
+
+        private void OnDestroy()
+        {
+            transform.DOKill();
+        }
+
+        /// <summary>Shows a new count: the check mark drops in the moment the goal is first done, any other change bumps.</summary>
+        private void ShowRemaining(int remaining)
+        {
+            if (remaining == _shownRemaining)
                 return;
 
             bool wasComplete = IsShownComplete;
-            _shownRemaining = _goal.Remaining;
+            _shownRemaining = remaining;
             UpdateDisplay();
 
             if (!wasComplete && IsShownComplete)
                 PlayCheckMarkDrop();
             else
                 Bump();
-        }
-
-        private void OnDestroy()
-        {
-            transform.DOKill();
         }
 
         private void UpdateDisplay()
