@@ -357,34 +357,32 @@ namespace BlastGame.Gameplay
         }
 
         /// <summary>
-        /// A rocket splits into two halves that fly apart from its start cell at one cell per RocketSecondsPerCell,
-        /// each until it has completely left the board. Returns when both halves are gone.
+        /// A rocket splits into two halves that fly apart from its start cell at one cell per RocketSecondsPerCell;
+        /// the rocket effect carries them on until they have left the screen.
+        /// Returns when both halves have left the board, which is when the items above its lane may fall.
         /// </summary>
         private float LaunchRocket(Sequence sequence, RocketLine line, float startTime)
         {
             bool horizontal = line.Direction == RocketDirection.Horizontal;
             int boardLength = horizontal ? _board.Width : _board.Height;
             int startIndex = horizontal ? line.Start.x : line.Start.y;
-            Vector3 cellStep = horizontal ? new Vector3(cellSize.x, 0f, 0f) : new Vector3(0f, cellSize.y, 0f);
+            Vector3 forward = horizontal ? Vector3.right : Vector3.up;
 
-            // A half has fully left the board once its centre is half a rocket length past the board's edge.
+            Vector3 start = GetLocalPosition(line.Start, Vector2Int.one);
+            LaunchRocketHalf(sequence, spriteCatalog.GetRocketHalf(line.Direction, true), start, forward, startTime);
+            LaunchRocketHalf(sequence, spriteCatalog.GetRocketHalf(line.Direction, false), start, -forward, startTime);
+
+            // A half has left the board once its centre is half a rocket length past the board's edge.
             float overshoot = RocketEffectPlayer.HalfSizeInCells * 0.5f;
             float cellsForward = boardLength - startIndex - HalfCell + overshoot;
             float cellsBackward = startIndex + HalfCell + overshoot;
 
-            Vector3 start = GetLocalPosition(line.Start, Vector2Int.one);
-            LaunchRocketHalf(sequence, spriteCatalog.GetRocketHalf(line.Direction, true), start, cellStep, cellsForward, startTime);
-            LaunchRocketHalf(sequence, spriteCatalog.GetRocketHalf(line.Direction, false), start, -cellStep, cellsBackward, startTime);
-
             return startTime + Mathf.Max(cellsForward, cellsBackward) * RocketSecondsPerCell;
         }
 
-        private void LaunchRocketHalf(Sequence sequence, Sprite sprite, Vector3 from, Vector3 cellStep, float cells, float startTime)
+        private void LaunchRocketHalf(Sequence sequence, Sprite sprite, Vector3 from, Vector3 direction, float startTime)
         {
-            Vector3 to = from + cellStep * cells;
-            float duration = cells * RocketSecondsPerCell;
-
-            sequence.InsertCallback(startTime, () => _rocketEffects.Launch(sprite, from, to, duration, cellSize.x));
+            sequence.InsertCallback(startTime, () => _rocketEffects.Launch(sprite, from, direction, RocketSecondsPerCell, cellSize.x));
         }
 
         /// <summary>A blast square (TNT) lights up with a flash and a shockwave the size of its area.</summary>

@@ -4,8 +4,8 @@ using UnityEngine;
 namespace BlastGame.Gameplay
 {
     /// <summary>
-    /// Flies rocket halves across the board, leaving a glowing trail, flame puffs and twinkling stars behind them.
-    /// Like BreakEffectPlayer, it only knows sprites and positions, nothing about the game rules.
+    /// Flies rocket halves across the board and on off the screen, leaving a glowing trail, flame puffs and twinkling stars
+    /// behind them. Like BreakEffectPlayer, it only knows sprites and positions, nothing about the game rules.
     /// </summary>
     public class RocketEffectPlayer : MonoBehaviour
     {
@@ -86,20 +86,34 @@ namespace BlastGame.Gameplay
             Destroy(_glowTexture);
         }
 
-        /// <summary>Flies one rocket half in a straight line from 'from' to 'to' (board space), leaving its trail behind.</summary>
-        /// <param name="cellWidth">Width of one board cell; all sizes of this effect are given in cells.</param>
-        public void Launch(Sprite halfSprite, Vector3 from, Vector3 to, float duration, float cellWidth)
+        /// <summary>
+        /// Flies one rocket half from 'from' (board space) along 'direction' at one cell per 'secondsPerCell',
+        /// leaving its trail behind, until it has completely left the screen.
+        /// </summary>
+        /// <param name="direction">The direction of flight in board space, one unit long.</param>
+        /// <param name="cellWidth">Width of one board cell; the speed and all sizes of this effect are given in cells.</param>
+        public void Launch(Sprite halfSprite, Vector3 from, Vector3 direction, float secondsPerCell, float cellWidth)
         {
-            Vector3 path = to - from;
-            float distance = path.magnitude;
-            Vector3 forward = path / distance;
-
             float halfScale = HalfSizeInCells * cellWidth / halfSprite.bounds.size.x;
-            SpriteRenderer half = CreateMaskedSprite(halfSprite, transform, from, halfScale, BoardSortingOrders.RocketHalves, Color.white);
+            SpriteRenderer half = CreateEffectSprite(halfSprite, transform, from, halfScale, BoardSortingOrders.RocketHalves, Color.white);
             GameObject halfObject = half.gameObject;
 
+            // It flies on past the board until even its far end is beyond the edge of the screen.
+            Rect screen = ScreenBounds.GetLocalRect(transform, half.bounds.extents.magnitude);
+            float distance = GetDistanceToLeave(from, direction, screen);
+
+            // Only possible if it started off-screen already: there is nothing to show.
+            if (distance <= 0f)
+            {
+                Destroy(halfObject);
+                return;
+            }
+
+            float duration = distance / cellWidth * secondsPerCell;
+            Vector3 to = from + direction * distance;
+
             // The rocket half flies at a steady speed, leaving flames and stars behind it at even steps,
-            // and is removed once it has left the board.
+            // and is removed once it has left the screen.
             Sequence flight = DOTween.Sequence().SetLink(halfObject);
             flight.Insert(0f, half.transform.DOLocalMove(to, duration).SetEase(Ease.Linear));
 
@@ -108,13 +122,31 @@ namespace BlastGame.Gameplay
             for (int i = 0; i < emitCount; i++)
             {
                 float progress = (float)i / emitCount;
-                Vector3 tail = from + forward * (distance * progress - cellWidth * TailOffset);
-                flight.InsertCallback(duration * progress, () => EmitFlameAndStars(tail, forward, cellWidth));
+                Vector3 tail = from + direction * (distance * progress - cellWidth * TailOffset);
+                flight.InsertCallback(duration * progress, () => EmitFlameAndStars(tail, direction, cellWidth));
             }
 
             flight.OnComplete(() => Destroy(halfObject));
 
-            PlayTrail(from, forward, distance, duration, cellWidth);
+            PlayTrail(from, direction, distance, duration, cellWidth);
+        }
+
+        /// <summary>How far to travel from 'from' along 'direction' to cross the edge of 'area' and be outside it.</summary>
+        private static float GetDistanceToLeave(Vector3 from, Vector3 direction, Rect area)
+        {
+            float distance = float.MaxValue;
+
+            if (direction.x > 0f)
+                distance = Mathf.Min(distance, (area.xMax - from.x) / direction.x);
+            else if (direction.x < 0f)
+                distance = Mathf.Min(distance, (area.xMin - from.x) / direction.x);
+
+            if (direction.y > 0f)
+                distance = Mathf.Min(distance, (area.yMax - from.y) / direction.y);
+            else if (direction.y < 0f)
+                distance = Mathf.Min(distance, (area.yMin - from.y) / direction.y);
+
+            return distance < float.MaxValue ? distance : 0f;
         }
 
         /// <summary>
@@ -160,7 +192,7 @@ namespace BlastGame.Gameplay
         /// <summary>One glow strip: 1 unit long (its parent stretches it) and 'width' tall.</summary>
         private void AddTrailStrip(Transform trail, Color color, float width, int sortingOrder)
         {
-            SpriteRenderer strip = CreateMaskedSprite(_glowSprite, trail, Vector3.zero, 1f, sortingOrder, color);
+            SpriteRenderer strip = CreateEffectSprite(_glowSprite, trail, Vector3.zero, 1f, sortingOrder, color);
             strip.transform.localScale = new Vector3(1f, width, 1f);
         }
 
@@ -192,7 +224,7 @@ namespace BlastGame.Gameplay
             float scale = flameSize * cellWidth / flameSprite.bounds.size.x;
             Color color = Color.Lerp(flameInnerColor, flameOuterColor, Random.value);
 
-            SpriteRenderer flame = CreateMaskedSprite(flameSprite, transform, position, scale, BoardSortingOrders.RocketFlames, color);
+            SpriteRenderer flame = CreateEffectSprite(flameSprite, transform, position, scale, BoardSortingOrders.RocketFlames, color);
             flame.transform.localRotation = SpriteFactory.RandomRotation();
 
             GameObject flameObject = flame.gameObject;
@@ -203,12 +235,11 @@ namespace BlastGame.Gameplay
                 .OnComplete(() => Destroy(flameObject));
         }
 
-        /// <summary>A sprite that is only visible inside the board mask, like everything a rocket leaves behind.</summary>
-        private static SpriteRenderer CreateMaskedSprite(Sprite sprite, Transform parent, Vector3 localPosition, float scale, int sortingOrder, Color color)
+        /// <summary>A tinted sprite for the rocket effect. Not clipped by the board mask, so it stays visible off the board.</summary>
+        private static SpriteRenderer CreateEffectSprite(Sprite sprite, Transform parent, Vector3 localPosition, float scale, int sortingOrder, Color color)
         {
             SpriteRenderer spriteRenderer = SpriteFactory.Create(sprite, parent, localPosition, scale, sortingOrder);
             spriteRenderer.color = color;
-            spriteRenderer.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
             return spriteRenderer;
         }
 

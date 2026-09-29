@@ -17,7 +17,7 @@ namespace BlastGame.Gameplay
 
         /// <summary>
         /// Throws 'piece' from where it is now with 'velocity' (its parent's units per second; positive y = up),
-        /// spinning at 'spinSpeed' degrees per second. The screen's edge comes from the orthographic camera tagged MainCamera.
+        /// spinning at 'spinSpeed' degrees per second, until it has fallen off the bottom of the screen.
         /// </summary>
         public static void Throw(SpriteRenderer piece, Vector2 velocity, float spinSpeed)
         {
@@ -27,7 +27,7 @@ namespace BlastGame.Gameplay
             float startAngle = pieceTransform.localEulerAngles.z;
 
             // Out of view once even its farthest corner is below the screen (the half-diagonal covers any rotation).
-            float bottomY = GetScreenBottomY(pieceTransform.parent, piece.bounds.extents.magnitude);
+            float bottomY = ScreenBounds.GetLocalRect(pieceTransform.parent, piece.bounds.extents.magnitude).yMin;
             float duration = GetTimeToFallTo(start.y, velocity.y, bottomY);
 
             DOVirtual.Float(0f, duration, duration, time =>
@@ -40,14 +40,6 @@ namespace BlastGame.Gameplay
                 .SetEase(Ease.Linear)
                 .SetLink(pieceObject)
                 .OnComplete(() => Object.Destroy(pieceObject));
-        }
-
-        /// <summary>The height, in 'space' local coordinates, that lies 'worldMargin' below the bottom edge of the screen.</summary>
-        private static float GetScreenBottomY(Transform space, float worldMargin)
-        {
-            Camera camera = Camera.main;
-            float bottomWorldY = camera.transform.position.y - camera.orthographicSize - worldMargin;
-            return space.InverseTransformPoint(new Vector3(0f, bottomWorldY, 0f)).y;
         }
 
         /// <summary>How long something starting at 'startY' and moving up at 'upwardSpeed' takes to fall to 'bottomY'.</summary>

@@ -5,8 +5,8 @@ namespace BlastGame.Gameplay
 {
     /// <summary>
     /// Settings for a twinkling star: it pops up with a little bounce, can drift a bit, and fades away.
-    /// Rockets leave them along their trail; blasts burst tiny ones from the items they damage.
-    /// Stars are clipped by the board mask. A sparkle without a sprite is simply skipped.
+    /// Rockets leave them along their trail; breaks burst tiny ones from the item's centre.
+    /// A sparkle without a sprite is simply skipped.
     /// </summary>
     [System.Serializable]
     public class Sparkle
@@ -46,7 +46,6 @@ namespace BlastGame.Gameplay
 
             SpriteRenderer star = SpriteFactory.Create(sprite, parent, localPosition, 0f, sortingOrder);
             star.color = color;
-            star.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
 
             Transform starTransform = star.transform;
             GameObject starObject = star.gameObject;
