@@ -60,7 +60,8 @@ namespace BlastGame.Gameplay
         [Tooltip("Played when a TNT blast goes off (a lone TNT, or one set off in a chain).")]
         [SerializeField] private ShakeSettings blastShake = new ShakeSettings(0.15f, 0.3f, 20);
 
-        [Tooltip("Played when a combo goes off (Rocket + Rocket, TNT + Rocket, TNT + TNT). Stronger than a blast.")]
+        [Tooltip("Played when a combo with a TNT goes off (TNT + Rocket, TNT + TNT). Stronger than a blast. " +
+                 "Rocket + Rocket doesn't shake: nothing explodes, the rockets just fly.")]
         [SerializeField] private ShakeSettings comboShake = new ShakeSettings(0.3f, 0.45f, 25);
 
         private readonly Dictionary<Item, ItemView> _views = new Dictionary<Item, ItemView>();
@@ -145,7 +146,8 @@ namespace BlastGame.Gameplay
             ScheduleRemovals(sequence, result, explosionTimeline, fallTimeline);
             ScheduleExplosions(sequence, result, explosionTimeline, fallTimeline);
 
-            if (result.IsCombo)
+            // Only a combo with an explosive (a TNT) really explodes; rockets on their own just fly.
+            if (result.IsCombo && HasExplosive(result.ComboMembers))
                 ScheduleShake(sequence, firstExplosionTime, comboShake);
 
             // The merge goes before the falls: the new special item's view must exist, because it can fall this turn too.
@@ -160,6 +162,18 @@ namespace BlastGame.Gameplay
                 RefreshHints();
                 onComplete?.Invoke();
             });
+        }
+
+        /// <summary>Whether any of these special items is an explosive (e.g. a TNT) rather than only rockets.</summary>
+        private static bool HasExplosive(IReadOnlyList<SpecialItem> specialItems)
+        {
+            for (int i = 0; i < specialItems.Count; i++)
+            {
+                if (specialItems[i].IsExplosive)
+                    return true;
+            }
+
+            return false;
         }
 
         /// <summary>
