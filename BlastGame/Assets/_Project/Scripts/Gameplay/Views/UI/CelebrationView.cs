@@ -20,25 +20,19 @@ namespace BlastGame.Gameplay
         // The star spins one full turn clockwise as it pops in.
         private const float StarSpinDegrees = -360f;
 
-        // Sparkles: how far each may drift from its even place around the circle (radians),
-        // the shortest flight as a share of particleDistance, and the most they spin (degrees).
-        private const float SparkleAngleJitter = 0.2f;
-        private const float SparkleMinDistanceShare = 0.6f;
-        private const float SparkleMaxSpin = 360f;
+        // The sparkles' distance and sizes are set in pixels.
+        private const float SparkleSizeUnit = 1f;
 
         [SerializeField] private Button continueButton;
         [SerializeField] private RectTransform star;
         [SerializeField] private RectTransform perfectText;
         [SerializeField] private CanvasGroup tapToContinue;
 
-        [Header("Sparkles")]
+        [Header("Sparkles (burst out from the star; distance and sizes in pixels)")]
         [SerializeField] private RectTransform particleContainer;
-        [SerializeField] private Sprite particleSprite;
-        [SerializeField] private Color particleColor = new Color(1f, 0.9f, 0.4f);
-        [SerializeField] private int particleCount = 28;
-        [SerializeField] private float particleDistance = 480f;
-        [SerializeField] private Vector2 particleSizeRange = new Vector2(30f, 75f);
-        [SerializeField] private Vector2 particleDurationRange = new Vector2(0.6f, 1.1f);
+
+        [SerializeField] private UISparkleBurst sparkles =
+            new UISparkleBurst(new Color(1f, 0.9f, 0.4f, 1f), 28, 480f, new Vector2(30f, 75f), new Vector2(0.6f, 1.1f));
 
         private CanvasGroup _canvasGroup;
         private System.Action _onContinue;
@@ -92,35 +86,7 @@ namespace BlastGame.Gameplay
         /// <summary>Sparkles fly outward from the star in a ring, spinning and fading out.</summary>
         private void BurstSparkles()
         {
-            for (int i = 0; i < particleCount; i++)
-            {
-                GameObject sparkle = new GameObject("Sparkle", typeof(RectTransform), typeof(Image));
-                RectTransform sparkleTransform = (RectTransform)sparkle.transform;
-                sparkleTransform.SetParent(particleContainer, false);
-
-                Image image = sparkle.GetComponent<Image>();
-                image.sprite = particleSprite;
-                image.color = particleColor;
-                image.raycastTarget = false;
-
-                float size = Random.Range(particleSizeRange.x, particleSizeRange.y);
-                sparkleTransform.sizeDelta = new Vector2(size, size);
-
-                // Spread evenly around a circle, with a little randomness so it looks natural.
-                float angle = i * Mathf.PI * 2f / particleCount + Random.Range(-SparkleAngleJitter, SparkleAngleJitter);
-                Vector2 direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-                Vector2 target = direction * particleDistance * Random.Range(SparkleMinDistanceShare, 1f);
-                float duration = Random.Range(particleDurationRange.x, particleDurationRange.y);
-
-                // Linked to the sparkle: if the scene closes mid-flight (a quick "Tap To Continue"), its tweens stop with it.
-                sparkleTransform.DOAnchorPos(target, duration).SetEase(Ease.OutCubic).SetLink(sparkle);
-                sparkleTransform.DORotate(new Vector3(0f, 0f, Random.Range(-SparkleMaxSpin, SparkleMaxSpin)), duration, RotateMode.FastBeyond360)
-                    .SetLink(sparkle);
-                image.DOFade(0f, duration)
-                    .SetEase(Ease.InQuad)
-                    .SetLink(sparkle)
-                    .OnComplete(() => Destroy(sparkle));
-            }
+            sparkles.Play(particleContainer, Vector2.zero, SparkleSizeUnit);
         }
 
         private void OnContinueClicked()

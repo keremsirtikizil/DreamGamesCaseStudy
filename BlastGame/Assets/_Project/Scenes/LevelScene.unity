@@ -3032,12 +3032,13 @@ MonoBehaviour:
   perfectText: {fileID: 1632857824}
   tapToContinue: {fileID: 785092691}
   particleContainer: {fileID: 325290041}
-  particleSprite: {fileID: 21300000, guid: e6eb159ba352341afbda729a30be6f04, type: 3}
-  particleColor: {r: 1, g: 0.9, b: 0.4, a: 1}
-  particleCount: 28
-  particleDistance: 480
-  particleSizeRange: {x: 30, y: 75}
-  particleDurationRange: {x: 0.6, y: 1.1}
+  sparkles:
+    sprite: {fileID: 21300000, guid: 4c84a19c3e7524b33af704b052884862, type: 3}
+    color: {r: 1, g: 0.9, b: 0.4, a: 1}
+    count: 28
+    distance: 480
+    size: {x: 30, y: 75}
+    lifetime: {x: 0.6, y: 1.1}
 --- !u!225 &2016479770
 CanvasGroup:
   m_ObjectHideFlags: 0
