@@ -7,7 +7,7 @@ namespace BlastGame.Gameplay
     [RequireComponent(typeof(SpriteRenderer))]
     public class ItemView : MonoBehaviour
     {
-        public const float MergeDuration = 0.22f;
+        public const float MergeDuration = 0.3f;
         public const float AppearDuration = 0.2f;
 
         // Falling items speed up like real gravity, in cells per second squared (measured on Royal Match):

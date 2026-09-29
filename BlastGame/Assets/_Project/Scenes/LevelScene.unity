@@ -2049,8 +2049,8 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 278ed08d4b1744d6180121e1c2142d0e, type: 3}
     color: {r: 1, g: 1, b: 1, a: 0.9}
     material: {fileID: 0}
-    size: {x: 0.5, y: 1.1}
-    duration: 0.35
+    size: {x: 0.4, y: 0.9}
+    duration: 0.2
     turn: 30
   fragmentsPerCell: 5
   sidewaysSpeed: {x: 0.5, y: 2.5}
