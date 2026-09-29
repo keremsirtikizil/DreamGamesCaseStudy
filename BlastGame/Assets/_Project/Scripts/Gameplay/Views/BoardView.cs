@@ -53,6 +53,16 @@ namespace BlastGame.Gameplay
         [Tooltip("The board is scaled down to fit inside this area (world units).")]
         [SerializeField] private Vector2 maxSize = new Vector2(10.4f, 11f);
 
+        [Header("Camera shake")]
+        [Tooltip("The camera shake on the Main Camera. Optional: leave it empty for no shaking.")]
+        [SerializeField] private CameraShake cameraShake;
+
+        [Tooltip("Played when a TNT blast goes off (a lone TNT, or one set off in a chain).")]
+        [SerializeField] private ShakeSettings blastShake = new ShakeSettings(0.15f, 0.3f, 20);
+
+        [Tooltip("Played when a combo goes off (Rocket + Rocket, TNT + Rocket, TNT + TNT). Stronger than a blast.")]
+        [SerializeField] private ShakeSettings comboShake = new ShakeSettings(0.3f, 0.45f, 25);
+
         private readonly Dictionary<Item, ItemView> _views = new Dictionary<Item, ItemView>();
         private BreakEffectPlayer _breakEffects;
         private RocketEffectPlayer _rocketEffects;
@@ -135,6 +145,9 @@ namespace BlastGame.Gameplay
             ScheduleRemovals(sequence, result, explosionTimeline, fallTimeline);
             ScheduleExplosions(sequence, result, explosionTimeline, fallTimeline);
 
+            if (result.IsCombo)
+                ScheduleShake(sequence, firstExplosionTime, comboShake);
+
             // The merge goes before the falls: the new special item's view must exist, because it can fall this turn too.
             float specialReadyTime = result.CreatedSpecial != null
                 ? ScheduleMerge(sequence, result, tappedPosition, fallTimeline)
@@ -211,7 +224,7 @@ namespace BlastGame.Gameplay
         }
 
         /// <summary>
-        /// Every explosion, the moment it goes off, fires its rockets and flashes its blast squares.
+        /// Every explosion, the moment it goes off, fires its rockets and flashes (and shakes) its blast squares.
         /// Nothing above a rocket's lane falls until that rocket has left the board.
         /// </summary>
         private void ScheduleExplosions(Sequence sequence, TurnResult result, ExplosionTimeline explosionTimeline, FallTimeline fallTimeline)
@@ -229,8 +242,20 @@ namespace BlastGame.Gameplay
                 }
 
                 for (int j = 0; j < explosion.BlastSquares.Count; j++)
+                {
                     FlashBlastSquare(sequence, explosion.BlastSquares[j], startTime);
+                    ScheduleShake(sequence, startTime, blastShake);
+                }
             }
+        }
+
+        /// <summary>Shakes the camera at 'time' in the turn. Does nothing when no camera shake is set.</summary>
+        private void ScheduleShake(Sequence sequence, float time, ShakeSettings shake)
+        {
+            if (cameraShake == null)
+                return;
+
+            sequence.InsertCallback(time, () => cameraShake.Shake(shake));
         }
 
         /// <summary>

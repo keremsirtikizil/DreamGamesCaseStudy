@@ -1991,6 +1991,15 @@ MonoBehaviour:
   cellSize: {x: 1.42, y: 1.42}
   framePadding: 0.3
   maxSize: {x: 10.4, y: 11}
+  cameraShake: {fileID: 1484689272}
+  blastShake:
+    strength: 0.15
+    duration: 0.3
+    vibrato: 20
+  comboShake:
+    strength: 0.3
+    duration: 0.45
+    vibrato: 25
 --- !u!4 &1440493419
 Transform:
   m_ObjectHideFlags: 0
@@ -2028,10 +2037,9 @@ MonoBehaviour:
     duration: 0.35
     turn: 30
   fragmentsPerCell: 5
-  sidewaysDistance: {x: 0.3, y: 1.4}
-  fallDistance: {x: 1.5, y: 3}
-  lifetime: {x: 0.45, y: 0.75}
-  hopStrength: 3
+  sidewaysSpeed: {x: 0.5, y: 2.5}
+  launchSpeed: {x: 2, y: 5}
+  maxSpinSpeed: 720
   star:
     sprite: {fileID: 21300000, guid: 7685573b09fc947e8a2bbc6c4f652240, type: 3}
     color: {r: 1, g: 1, b: 1, a: 1}
@@ -2187,6 +2195,7 @@ GameObject:
   - component: {fileID: 1484689271}
   - component: {fileID: 1484689270}
   - component: {fileID: 1484689269}
+  - component: {fileID: 1484689272}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -2268,6 +2277,18 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1484689272
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1484689268}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3975adafa8887420ab7068e57872ba1c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BlastGame.Gameplay.CameraShake
 --- !u!1 &1523101301
 GameObject:
   m_ObjectHideFlags: 0
