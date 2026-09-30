@@ -2075,18 +2075,33 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bdb9ea71c0d8d4184a0510cacf04b574, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BlastGame.Gameplay.RocketEffectPlayer
-  trailShadowColor: {r: 0, g: 0, b: 0, a: 0.85}
-  trailShadowWidth: 1.2
-  trailGlowColor: {r: 1, g: 0.95, b: 0.05, a: 1}
-  trailGlowWidth: 0.68
-  trailCoreColor: {r: 1, g: 1, b: 0.55, a: 1}
-  trailCoreWidth: 0.3
+  trailShadowColor: {r: 0, g: 0, b: 0, a: 0.45}
+  trailShadowWidth: 1.1
+  trailGlowColor: {r: 1, g: 0.95, b: 0.15, a: 1}
+  trailGlowWidth: 0.7
+  trailCoreColor: {r: 1, g: 1, b: 0.85, a: 1}
+  trailCoreWidth: 0.36
   trailLifetime: 0.25
-  emitsPerCell: 4
+  emitsPerCell: 2
+  flameSprite: {fileID: 21300000, guid: 214698d8b55e04f30a67a11fb8eeb5b2, type: 3}
+  flameInnerColor: {r: 1, g: 0.98, b: 0.65, a: 1}
+  flameOuterColor: {r: 1, g: 0.8, b: 0.15, a: 1}
+  flameSize: 0.55
+  flameLifetime: 0.2
+  flameSway: 0.12
+  flameFlicker: 0.3
+  flameFlickerSpeed: 14
+  flameStar:
+    sprite: {fileID: 21300000, guid: 7685573b09fc947e8a2bbc6c4f652240, type: 3}
+    color: {r: 1, g: 1, b: 1, a: 1}
+    size: {x: 0.05, y: 0.1}
+    lifetime: {x: 0.12, y: 0.25}
+  flameStarsPerPuff: 2
+  flameStarSpread: 0.6
   star:
     sprite: {fileID: 21300000, guid: 7685573b09fc947e8a2bbc6c4f652240, type: 3}
-    color: {r: 1, g: 0.97, b: 0.8, a: 0.9}
-    size: {x: 0.12, y: 0.2}
+    color: {r: 1, g: 1, b: 0.85, a: 1}
+    size: {x: 0.1, y: 0.2}
     lifetime: {x: 0.3, y: 0.55}
   starsPerEmit: 2
   starSpread: 0.3
@@ -3069,7 +3084,7 @@ MonoBehaviour:
     lifetime: {x: 0.6, y: 1.1}
     growPortion: 0
   twinkles:
-    sprite: {fileID: 0}
+    sprite: {fileID: 21300000, guid: 7685573b09fc947e8a2bbc6c4f652240, type: 3}
     color: {r: 1, g: 0.92, b: 0.55, a: 1}
     count: 3
     distance: 50

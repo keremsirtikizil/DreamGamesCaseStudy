@@ -4,8 +4,9 @@ using UnityEngine;
 namespace BlastGame.Gameplay
 {
     /// <summary>
-    /// Flies rocket halves across the board and on off the screen, leaving a glowing trail, flame puffs and twinkling stars
-    /// behind them. Like BreakEffectPlayer, it only knows sprites and positions, nothing about the game rules.
+    /// Flies rocket halves across the board and on off the screen, leaving a glowing trail, a flickering flame with tiny
+    /// stars spraying out behind it, and twinkling stars along the trail.
+    /// Like BreakEffectPlayer, it only knows sprites and positions, nothing about the game rules.
     /// </summary>
     public class RocketEffectPlayer : MonoBehaviour
     {
@@ -30,6 +31,24 @@ namespace BlastGame.Gameplay
         // A flame puff grows to this multiple of its size while it fades.
         private const float FlameGrowth = 1.8f;
 
+        // A flame puff is this much longer than it is wide, stretched along the flight.
+        private const float FlameStretch = 1.3f;
+
+        // Over its life a flame puff trails this far back behind the rocket, in cells.
+        private const float FlameDrift = 0.35f;
+
+        // A swaying flame puff leans up to this many degrees with its sway.
+        private const float FlameLean = 15f;
+
+        // While its length pulses, its width pulses this share as much, the other way (longer = thinner).
+        private const float WidthFlickerShare = 0.5f;
+
+        // Flame stars fly out behind the flame, up to this many degrees to either side.
+        private const float FlameStarSpreadAngle = 60f;
+
+        // The shortest flame star flight, as a share of 'flameStarSpread'.
+        private const float MinFlameStarSpreadShare = 0.5f;
+
         private static readonly Vector2 CenterPivot = new Vector2(0.5f, 0.5f);
 
         [Header("Trail (widths are in cells)")]
@@ -49,7 +68,11 @@ namespace BlastGame.Gameplay
 
         [Header("Flame (puffs left behind the rocket)")]
         [SerializeField] private Sprite flameSprite;
+
+        [Tooltip("A flame puff's colour when it is born, hottest.")]
         [SerializeField] private Color flameInnerColor = new Color(1f, 0.98f, 0.65f, 1f);
+
+        [Tooltip("The colour it cools to as it fades out.")]
         [SerializeField] private Color flameOuterColor = new Color(1f, 0.8f, 0.15f, 1f);
 
         [Tooltip("Flame puff size, in cells.")]
@@ -58,7 +81,25 @@ namespace BlastGame.Gameplay
         [Tooltip("How long a flame puff lives, in seconds.")]
         [SerializeField] private float flameLifetime = 0.2f;
 
-        [Header("Stars")]
+        [Tooltip("How far a flame puff sways from side to side, in cells. Its older part sways the most, like the tip of a real flame.")]
+        [SerializeField] private float flameSway = 0.12f;
+
+        [Tooltip("How much a flame puff's length and width pulse as it flickers (0 = steady, 0.5 = a lot).")]
+        [SerializeField] private float flameFlicker = 0.3f;
+
+        [Tooltip("How many times a second a flame puff flickers and sways.")]
+        [SerializeField] private float flameFlickerSpeed = 14f;
+
+        [Header("Flame stars (tiny sparks spraying out behind the flame)")]
+        [SerializeField] private Sparkle flameStar =
+            new Sparkle(Color.white, new Vector2(0.05f, 0.1f), new Vector2(0.12f, 0.25f));
+
+        [SerializeField] private int flameStarsPerPuff = 2;
+
+        [Tooltip("How far the flame stars spread out behind the flame, in cells.")]
+        [SerializeField] private float flameStarSpread = 0.6f;
+
+        [Header("Stars (along the trail)")]
         [SerializeField] private Sparkle star =
             new Sparkle(new Color(1f, 1f, 0.85f, 1f), new Vector2(0.1f, 0.2f), new Vector2(0.3f, 0.55f));
 
@@ -203,11 +244,13 @@ namespace BlastGame.Gameplay
             trail.localScale = new Vector3(front - back, 1f, 1f);
         }
 
+        /// <summary>At the rocket's tail: a flame puff with tiny stars spraying out behind it, and a few stars along the trail.</summary>
         private void EmitFlameAndStars(Vector3 tail, Vector3 forward, float cellWidth)
         {
             Vector3 side = new Vector3(-forward.y, forward.x, 0f);
 
-            SpawnFlame(tail, cellWidth);
+            SpawnFlame(tail, forward, side, cellWidth);
+            SprayFlameStars(tail, forward, cellWidth);
 
             for (int i = 0; i < starsPerEmit; i++)
             {
@@ -218,21 +261,65 @@ namespace BlastGame.Gameplay
             }
         }
 
-        /// <summary>A flame puff that swells and fades where the rocket just was.</summary>
-        private void SpawnFlame(Vector3 position, float cellWidth)
+        /// <summary>
+        /// A flame puff that moves like a lick of real fire. It is born hot (yellow-white) and cools to orange as it fades,
+        /// trails back behind the rocket as it grows, and flickers the whole time: its length and width pulse while it sways
+        /// and leans from side to side, its older part swaying the most. Each puff has its own rhythm and is mirrored at
+        /// random, so the puffs together look like one living flame. Skipped if no flame sprite is set.
+        /// </summary>
+        private void SpawnFlame(Vector3 position, Vector3 forward, Vector3 side, float cellWidth)
         {
+            if (flameSprite == null)
+                return;
+
             float scale = flameSize * cellWidth / flameSprite.bounds.size.x;
-            Color color = Color.Lerp(flameInnerColor, flameOuterColor, Random.value);
-
-            SpriteRenderer flame = CreateEffectSprite(flameSprite, transform, position, scale, BoardSortingOrders.RocketFlames, color);
-            flame.transform.localRotation = SpriteFactory.RandomRotation();
-
+            SpriteRenderer flame = CreateEffectSprite(flameSprite, transform, position, scale, BoardSortingOrders.RocketFlames, flameInnerColor);
+            Transform flameTransform = flame.transform;
             GameObject flameObject = flame.gameObject;
-            flame.transform.DOScale(scale * FlameGrowth, flameLifetime).SetEase(Ease.OutQuad).SetLink(flameObject);
-            flame.DOFade(0f, flameLifetime)
-                .SetEase(Ease.InQuad)
+
+            float flightAngle = Mathf.Atan2(forward.y, forward.x) * Mathf.Rad2Deg;
+            float rhythmStart = Random.Range(0f, 2f * Mathf.PI);
+            float mirror = Random.value < 0.5f ? -1f : 1f;
+
+            DOVirtual.Float(0f, 1f, flameLifetime, progress =>
+                {
+                    float rhythm = rhythmStart + progress * flameLifetime * flameFlickerSpeed * 2f * Mathf.PI;
+                    float sway = Mathf.Sin(rhythm);
+
+                    // A quarter beat after the sway, so it stretches out as it swings through the middle.
+                    float pulse = Mathf.Cos(rhythm);
+
+                    // Grows fast at first, then slower.
+                    float growth = Mathf.Lerp(1f, FlameGrowth, 1f - (1f - progress) * (1f - progress));
+
+                    flameTransform.localPosition = position
+                                                   - forward * (FlameDrift * cellWidth * progress)
+                                                   + side * (sway * flameSway * cellWidth * progress);
+                    flameTransform.localRotation = Quaternion.Euler(0f, 0f, flightAngle + sway * FlameLean);
+                    flameTransform.localScale = new Vector3(
+                        mirror * scale * growth * FlameStretch * (1f + flameFlicker * pulse),
+                        scale * growth * (1f - flameFlicker * WidthFlickerShare * pulse),
+                        1f);
+
+                    // Hot at first, cooling to orange while it fades out (slowly at first, faster at the end).
+                    Color color = Color.Lerp(flameInnerColor, flameOuterColor, progress);
+                    color.a *= 1f - progress * progress;
+                    flame.color = color;
+                })
+                .SetEase(Ease.Linear)
                 .SetLink(flameObject)
                 .OnComplete(() => Destroy(flameObject));
+        }
+
+        /// <summary>Tiny white stars spray out behind the flame, backward and to the sides, and vanish quickly.</summary>
+        private void SprayFlameStars(Vector3 position, Vector3 forward, float cellWidth)
+        {
+            for (int i = 0; i < flameStarsPerPuff; i++)
+            {
+                Vector3 direction = Quaternion.Euler(0f, 0f, Random.Range(-FlameStarSpreadAngle, FlameStarSpreadAngle)) * -forward;
+                Vector3 drift = direction * (Random.Range(MinFlameStarSpreadShare, 1f) * flameStarSpread * cellWidth);
+                flameStar.Play(transform, position, drift, cellWidth, BoardSortingOrders.RocketStars);
+            }
         }
 
         /// <summary>A tinted sprite for the rocket effect. Not clipped by the board mask, so it stays visible off the board.</summary>
