@@ -69,23 +69,22 @@ namespace BlastGame.Gameplay
             SyncChalices();
         }
 
-        /// <summary>
-        /// After every hit: the door may have opened (new sprite), and chalices may have been collected; they pop off from
-        /// wherever their wobble has taken them. Then the box and every chalice still on it wobble.
-        /// </summary>
-        public override bool OnHit(Sprite newSprite)
-        {
-            bool lookChanged = base.OnHit(newSprite);
-            SyncChalices();
-            KickWobbles();
-            return lookChanged;
-        }
-
         /// <summary>The box breaks when its last chalice is collected: any chalices still showing pop off, then the box is gone.</summary>
         public override void Remove()
         {
             PopAllChalices();
             base.Remove();
+        }
+
+        /// <summary>
+        /// After every hit, whether or not the door just opened: chalices that were collected pop off from wherever their
+        /// wobble has taken them, then the box and every chalice still on it wobble. This replaces the plain item's
+        /// look-change wobble, which would fight the box's own.
+        /// </summary>
+        protected override void ReactToHit(bool lookChanged)
+        {
+            SyncChalices();
+            KickWobbles();
         }
 
         /// <summary>

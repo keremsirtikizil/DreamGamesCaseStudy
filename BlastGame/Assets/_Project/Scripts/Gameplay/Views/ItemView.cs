@@ -14,21 +14,26 @@ namespace BlastGame.Gameplay
         // a 1-cell drop takes about 0.28 s, 2 cells 0.4 s, 8 cells 0.8 s. Lower = slower falls.
         private const float FallGravity = 25f;
 
-        // A small bump when a hit changes the item's look (e.g. a vase cracks), relative to its size.
-        private const float HitBumpSize = 0.15f;
-        private const float HitBumpDuration = 0.25f;
-        private const int HitBumpVibrato = 6;
+        // A small wobble when a hit changes the item's look (e.g. a vase cracks): it tilts this many degrees to one side,
+        // then swings back and forth a few times while it settles. Its size never changes.
+        private const float HitWobbleAngle = 10f;
+        private const float HitWobbleDuration = 0.35f;
+        private const int HitWobbleVibrato = 5;
 
         // A small squash when a falling item lands, relative to its size.
         private const float LandingSquashSize = 0.1f;
         private const float LandingSquashDuration = 0.2f;
         private const int LandingSquashVibrato = 4;
 
-        // How far a bump or squash springs back past the normal size (DOTween punch elasticity, 0 to 1).
+        // How far a wobble or squash springs back past its resting state (DOTween punch elasticity, 0 to 1).
         private const float PunchElasticity = 0.5f;
 
         private SpriteRenderer _spriteRenderer;
         private Vector3 _baseScale;
+
+        // The item's own look (set when shown and when a hit changes it, e.g. a cracked vase).
+        // A hint may be on screen instead for a while; it never changes this.
+        private Sprite _look;
 
         public Item Item { get; private set; }
 
@@ -59,6 +64,7 @@ namespace BlastGame.Gameplay
         public virtual void Show(Item item, Sprite sprite, float width)
         {
             Item = item;
+            _look = sprite;
             _spriteRenderer.sprite = sprite;
 
             // Scale the sprite so its width matches the cells it covers.
@@ -70,29 +76,36 @@ namespace BlastGame.Gameplay
             gameObject.name = $"{item.GetType().Name} {item.Position}";
         }
 
-        /// <summary>Swaps the sprite without any animation (used for hints, which change every turn).</summary>
+        /// <summary>
+        /// Puts a sprite on screen without any animation and without changing the item's own look
+        /// (used for hints, which change every turn).
+        /// </summary>
         public void SetSprite(Sprite sprite)
         {
             _spriteRenderer.sprite = sprite;
         }
 
         /// <summary>
-        /// Called when the item was hit and survived. 'newSprite' is how it should look now.
-        /// Returns true if its look changed (e.g. a vase cracked), shown with a small bump.
+        /// Called when the item was hit and survived. 'newSprite' is how it should look now. If that differs from its own
+        /// look (e.g. a vase cracked), it is shown at once; a hint on an unharmed cube stays as it is. Then the view reacts
+        /// to the hit (see ReactToHit). Returns true if its look changed, so the board can play the break particles.
         /// </summary>
-        public virtual bool OnHit(Sprite newSprite)
+        public bool OnHit(Sprite newSprite)
         {
-            if (newSprite == _spriteRenderer.sprite)
-                return false;
+            bool lookChanged = newSprite != _look;
 
-            _spriteRenderer.sprite = newSprite;
-            transform.DOComplete();
-            transform.DOPunchScale(_baseScale * HitBumpSize, HitBumpDuration, HitBumpVibrato, PunchElasticity);
-            return true;
+            if (lookChanged)
+            {
+                _look = newSprite;
+                _spriteRenderer.sprite = newSprite;
+            }
+
+            ReactToHit(lookChanged);
+            return lookChanged;
         }
 
         /// <summary>
-        /// The item was destroyed: it disappears at once (its break particles take its place) and its GameObject is deleted.
+        /// The item has been destroyed: it disappears at once (its break particles take its place) and its GameObject is deleted.
         /// Subclasses can add a last moment of their own (e.g. the chalice box pops its remaining chalices).
         /// </summary>
         public virtual void Remove()
@@ -137,6 +150,24 @@ namespace BlastGame.Gameplay
             sequence.Append(transform.DOLocalMove(targetLocalPosition, duration).SetEase(Ease.InQuad));
             sequence.Append(transform.DOPunchScale(squash, LandingSquashDuration, LandingSquashVibrato, PunchElasticity));
             return sequence;
+        }
+
+        /// <summary>
+        /// How the view reacts to a hit it survived, right after its new look is shown. By default, only when the look
+        /// changed (in practice a vase cracking: other plain items never survive a hit with a new look) it wobbles a little:
+        /// it tilts to one side and swings back and forth while it settles, without changing size. Only its rotation
+        /// moves, so it can start falling while it wobbles. Subclasses with a reaction of their own replace this.
+        /// </summary>
+        protected virtual void ReactToHit(bool lookChanged)
+        {
+            if (!lookChanged)
+                return;
+
+            // Finish any wobble still going, so this one starts from rest.
+            transform.DOComplete();
+
+            float tilt = (Random.value < 0.5f ? -1f : 1f) * HitWobbleAngle;
+            transform.DOPunchRotation(new Vector3(0f, 0f, tilt), HitWobbleDuration, HitWobbleVibrato, PunchElasticity);
         }
 
         /// <summary>Higher rows are drawn on top, so each cube's 3D bottom edge overlaps the cube below it.</summary>
