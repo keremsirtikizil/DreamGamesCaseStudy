@@ -21,11 +21,11 @@ namespace BlastGame.Gameplay
         // The trail texture: brightest along its middle, fading toward the top and bottom edges and toward its back end.
         // Higher sharpness = a thinner bright part.
         private const int GlowTextureSize = 32;
-        private const float GlowSharpness = 4f;
+        private const float GlowSharpness = 3f;
         private const string GlowSpriteName = "RocketTrailGlow";
 
         // Only this back part of the trail fades out; the rest, up to the rocket, stays at full brightness (1 = fade all along).
-        private const float TrailFadePortion = 0.6f;
+        private const float TrailFadePortion = 0.5f;
 
         // A flame puff grows to this multiple of its size while it fades.
         private const float FlameGrowth = 1.8f;
@@ -35,10 +35,10 @@ namespace BlastGame.Gameplay
         [Header("Trail (widths are in cells)")]
         [SerializeField] private Color trailShadowColor = new Color(0f, 0f, 0f, 0.45f);
         [SerializeField] private float trailShadowWidth = 1.1f;
-        [SerializeField] private Color trailGlowColor = new Color(1f, 0.92f, 0.15f, 1f);
+        [SerializeField] private Color trailGlowColor = new Color(1f, 0.95f, 0.15f, 1f);
         [SerializeField] private float trailGlowWidth = 0.7f;
         [SerializeField] private Color trailCoreColor = new Color(1f, 1f, 0.85f, 1f);
-        [SerializeField] private float trailCoreWidth = 0.3f;
+        [SerializeField] private float trailCoreWidth = 0.36f;
 
         [Tooltip("How long each part of the trail stays after the rocket has passed (seconds). The oldest part disappears first, " +
                  "so this also sets the trail's length.")]
@@ -49,8 +49,8 @@ namespace BlastGame.Gameplay
 
         [Header("Flame (puffs left behind the rocket)")]
         [SerializeField] private Sprite flameSprite;
-        [SerializeField] private Color flameInnerColor = new Color(1f, 0.97f, 0.55f, 1f);
-        [SerializeField] private Color flameOuterColor = new Color(1f, 0.72f, 0.1f, 1f);
+        [SerializeField] private Color flameInnerColor = new Color(1f, 0.98f, 0.65f, 1f);
+        [SerializeField] private Color flameOuterColor = new Color(1f, 0.8f, 0.15f, 1f);
 
         [Tooltip("Flame puff size, in cells.")]
         [SerializeField] private float flameSize = 0.55f;
