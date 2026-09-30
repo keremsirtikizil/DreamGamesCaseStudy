@@ -4,8 +4,9 @@ using UnityEngine;
 namespace BlastGame.Gameplay
 {
     /// <summary>
-    /// Settings for a twinkling star: it pops up with a little bounce, can drift a bit, and fades away.
-    /// Rockets leave them along their trail; breaks burst tiny ones from the item's centre.
+    /// Settings for a twinkling star: it pops up with a little bounce, can drift a bit, and fades away,
+    /// either all through its life or only at the very end.
+    /// Rockets leave them along their trail and behind their flame; breaks burst tiny ones from the item's centre.
     /// A sparkle without a sprite is simply skipped.
     /// </summary>
     [System.Serializable]
@@ -13,6 +14,9 @@ namespace BlastGame.Gameplay
     {
         // A star spends this part of its life popping up to full size.
         private const float GrowPortion = 0.3f;
+
+        // A fade portion of 1: the star fades out all through its life.
+        private const float FadeWholeLife = 1f;
 
         [SerializeField] private Sprite sprite;
         [SerializeField] private Color color = Color.white;
@@ -23,18 +27,29 @@ namespace BlastGame.Gameplay
         [Tooltip("How long a star lives, in seconds (min, max).")]
         [SerializeField] private Vector2 lifetime = new Vector2(0.3f, 0.5f);
 
+        [Tooltip("The last part of its life in which it fades out. 1 = it fades all through its life; " +
+                 "0.3 = it stays bright, then vanishes quickly at the end.")]
+        [Range(0.05f, 1f)]
+        [SerializeField] private float fadePortion = FadeWholeLife;
+
         public Sparkle()
         {
         }
 
         public Sparkle(Color color, Vector2 size, Vector2 lifetime)
+            : this(color, size, lifetime, FadeWholeLife)
+        {
+        }
+
+        public Sparkle(Color color, Vector2 size, Vector2 lifetime, float fadePortion)
         {
             this.color = color;
             this.size = size;
             this.lifetime = lifetime;
+            this.fadePortion = fadePortion;
         }
 
-        /// <summary>Pops one star up at 'localPosition' under 'parent'; it moves by 'drift' (parent units) while it fades.</summary>
+        /// <summary>Pops one star up at 'localPosition' under 'parent'; it moves by 'drift' (parent units) while it lives.</summary>
         /// <param name="cellWidth">Width of one board cell; the star's size is given in cells.</param>
         public void Play(Transform parent, Vector3 localPosition, Vector3 drift, float cellWidth, int sortingOrder)
         {
@@ -56,7 +71,11 @@ namespace BlastGame.Gameplay
             if (drift != Vector3.zero)
                 starTransform.DOLocalMove(localPosition + drift, duration).SetEase(Ease.OutQuad).SetLink(starObject);
 
-            star.DOFade(0f, duration)
+            // Fully bright until the last 'fadePortion' of its life, then it fades out.
+            float fadeDuration = duration * fadePortion;
+
+            star.DOFade(0f, fadeDuration)
+                .SetDelay(duration - fadeDuration)
                 .SetEase(Ease.InQuad)
                 .SetLink(starObject)
                 .OnComplete(() => Object.Destroy(starObject));

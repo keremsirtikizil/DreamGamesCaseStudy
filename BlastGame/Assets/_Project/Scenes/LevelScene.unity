@@ -2061,6 +2061,7 @@ MonoBehaviour:
     color: {r: 1, g: 1, b: 1, a: 1}
     size: {x: 0.05, y: 0.1}
     lifetime: {x: 0.25, y: 0.4}
+    fadePortion: 1
   starsPerCell: 4
   starReach: 0.4
 --- !u!114 &1440493421
@@ -2089,20 +2090,22 @@ MonoBehaviour:
   flameSize: 0.55
   flameLifetime: 0.2
   flameSway: 0.12
-  flameFlicker: 0.3
-  flameFlickerSpeed: 14
+  flameFlicker: 0.2
+  flameFlickerSpeed: 5
   flameStar:
     sprite: {fileID: 21300000, guid: 7685573b09fc947e8a2bbc6c4f652240, type: 3}
     color: {r: 1, g: 1, b: 1, a: 1}
     size: {x: 0.05, y: 0.1}
-    lifetime: {x: 0.12, y: 0.25}
+    lifetime: {x: 0.25, y: 0.35}
+    fadePortion: 0.3
   flameStarsPerPuff: 2
-  flameStarSpread: 0.6
+  flameStarSpread: 0.2
   star:
     sprite: {fileID: 21300000, guid: 7685573b09fc947e8a2bbc6c4f652240, type: 3}
     color: {r: 1, g: 1, b: 0.85, a: 1}
     size: {x: 0.1, y: 0.2}
     lifetime: {x: 0.3, y: 0.55}
+    fadePortion: 1
   starsPerEmit: 2
   starSpread: 0.3
 --- !u!114 &1440493422

@@ -4,8 +4,8 @@ using UnityEngine;
 namespace BlastGame.Gameplay
 {
     /// <summary>
-    /// Flies rocket halves across the board and on off the screen, leaving a glowing trail, a flickering flame with tiny
-    /// stars spraying out behind it, and twinkling stars along the trail.
+    /// Flies rocket halves across the board and on off the screen, leaving a glowing trail, a waving flame with tiny
+    /// stars drifting out behind it, and twinkling stars along the trail.
     /// Like BreakEffectPlayer, it only knows sprites and positions, nothing about the game rules.
     /// </summary>
     public class RocketEffectPlayer : MonoBehaviour
@@ -43,10 +43,10 @@ namespace BlastGame.Gameplay
         // While its length pulses, its width pulses this share as much, the other way (longer = thinner).
         private const float WidthFlickerShare = 0.5f;
 
-        // Flame stars fly out behind the flame, up to this many degrees to either side.
+        // Flame stars drift out behind the flame, up to this many degrees to either side.
         private const float FlameStarSpreadAngle = 60f;
 
-        // The shortest flame star flight, as a share of 'flameStarSpread'.
+        // The shortest flame star drift, as a share of 'flameStarSpread'.
         private const float MinFlameStarSpreadShare = 0.5f;
 
         private static readonly Vector2 CenterPivot = new Vector2(0.5f, 0.5f);
@@ -81,23 +81,23 @@ namespace BlastGame.Gameplay
         [Tooltip("How long a flame puff lives, in seconds.")]
         [SerializeField] private float flameLifetime = 0.2f;
 
-        [Tooltip("How far a flame puff sways from side to side, in cells. Its older part sways the most, like the tip of a real flame.")]
+        [Tooltip("How far the flame sways from side to side, in cells. Its tip sways the most, like a real flame.")]
         [SerializeField] private float flameSway = 0.12f;
 
-        [Tooltip("How much a flame puff's length and width pulse as it flickers (0 = steady, 0.5 = a lot).")]
-        [SerializeField] private float flameFlicker = 0.3f;
+        [Tooltip("How much the flame's length and width pulse as it waves (0 = steady, 0.5 = a lot).")]
+        [SerializeField] private float flameFlicker = 0.2f;
 
-        [Tooltip("How many times a second a flame puff flickers and sways.")]
-        [SerializeField] private float flameFlickerSpeed = 14f;
+        [Tooltip("How many times a second the flame sways from side to side. Lower = a slower, calmer wave.")]
+        [SerializeField] private float flameFlickerSpeed = 5f;
 
-        [Header("Flame stars (tiny sparks spraying out behind the flame)")]
+        [Header("Flame stars (tiny stars drifting out behind the flame)")]
         [SerializeField] private Sparkle flameStar =
-            new Sparkle(Color.white, new Vector2(0.05f, 0.1f), new Vector2(0.12f, 0.25f));
+            new Sparkle(Color.white, new Vector2(0.05f, 0.1f), new Vector2(0.25f, 0.35f), 0.3f);
 
         [SerializeField] private int flameStarsPerPuff = 2;
 
-        [Tooltip("How far the flame stars spread out behind the flame, in cells.")]
-        [SerializeField] private float flameStarSpread = 0.6f;
+        [Tooltip("How far the flame stars drift out behind the flame over their life, in cells. Smaller = a slower spread.")]
+        [SerializeField] private float flameStarSpread = 0.2f;
 
         [Header("Stars (along the trail)")]
         [SerializeField] private Sparkle star =
@@ -158,13 +158,18 @@ namespace BlastGame.Gameplay
             Sequence flight = DOTween.Sequence().SetLink(halfObject);
             flight.Insert(0f, half.transform.DOLocalMove(to, duration).SetEase(Ease.Linear));
 
+            // All flame puffs of this half follow one shared sway rhythm (starting at a random point),
+            // so together they wave as one flame instead of each jittering on its own.
+            float flameRhythmStart = Random.Range(0f, 2f * Mathf.PI);
             int emitCount = Mathf.CeilToInt(distance / cellWidth * emitsPerCell);
 
             for (int i = 0; i < emitCount; i++)
             {
                 float progress = (float)i / emitCount;
+                float emitTime = duration * progress;
                 Vector3 tail = from + direction * (distance * progress - cellWidth * TailOffset);
-                flight.InsertCallback(duration * progress, () => EmitFlameAndStars(tail, direction, cellWidth));
+                float flameRhythm = GetFlameRhythm(flameRhythmStart, emitTime);
+                flight.InsertCallback(emitTime, () => EmitFlameAndStars(tail, direction, cellWidth, flameRhythm));
             }
 
             flight.OnComplete(() => Destroy(halfObject));
@@ -244,12 +249,13 @@ namespace BlastGame.Gameplay
             trail.localScale = new Vector3(front - back, 1f, 1f);
         }
 
-        /// <summary>At the rocket's tail: a flame puff with tiny stars spraying out behind it, and a few stars along the trail.</summary>
-        private void EmitFlameAndStars(Vector3 tail, Vector3 forward, float cellWidth)
+        /// <summary>At the rocket's tail: a flame puff with tiny stars drifting out behind it, and a few stars along the trail.</summary>
+        /// <param name="flameRhythm">Where the rocket's shared flame rhythm is at this moment (see GetFlameRhythm).</param>
+        private void EmitFlameAndStars(Vector3 tail, Vector3 forward, float cellWidth, float flameRhythm)
         {
             Vector3 side = new Vector3(-forward.y, forward.x, 0f);
 
-            SpawnFlame(tail, forward, side, cellWidth);
+            SpawnFlame(tail, forward, side, cellWidth, flameRhythm);
             SprayFlameStars(tail, forward, cellWidth);
 
             for (int i = 0; i < starsPerEmit; i++)
@@ -263,11 +269,12 @@ namespace BlastGame.Gameplay
 
         /// <summary>
         /// A flame puff that moves like a lick of real fire. It is born hot (yellow-white) and cools to orange as it fades,
-        /// trails back behind the rocket as it grows, and flickers the whole time: its length and width pulse while it sways
-        /// and leans from side to side, its older part swaying the most. Each puff has its own rhythm and is mirrored at
-        /// random, so the puffs together look like one living flame. Skipped if no flame sprite is set.
+        /// trails back behind the rocket as it grows, and waves: its length and width pulse gently while it sways and leans
+        /// from side to side, its older part swaying the most. It follows the rocket's shared rhythm, so all the puffs wave
+        /// together as one flame. It is mirrored at random so the texture doesn't repeat. Skipped if no flame sprite is set.
         /// </summary>
-        private void SpawnFlame(Vector3 position, Vector3 forward, Vector3 side, float cellWidth)
+        /// <param name="rhythmAtBirth">Where the rocket's shared flame rhythm is when this puff is born.</param>
+        private void SpawnFlame(Vector3 position, Vector3 forward, Vector3 side, float cellWidth, float rhythmAtBirth)
         {
             if (flameSprite == null)
                 return;
@@ -278,12 +285,11 @@ namespace BlastGame.Gameplay
             GameObject flameObject = flame.gameObject;
 
             float flightAngle = Mathf.Atan2(forward.y, forward.x) * Mathf.Rad2Deg;
-            float rhythmStart = Random.Range(0f, 2f * Mathf.PI);
             float mirror = Random.value < 0.5f ? -1f : 1f;
 
             DOVirtual.Float(0f, 1f, flameLifetime, progress =>
                 {
-                    float rhythm = rhythmStart + progress * flameLifetime * flameFlickerSpeed * 2f * Mathf.PI;
+                    float rhythm = GetFlameRhythm(rhythmAtBirth, progress * flameLifetime);
                     float sway = Mathf.Sin(rhythm);
 
                     // A quarter beat after the sway, so it stretches out as it swings through the middle.
@@ -311,7 +317,16 @@ namespace BlastGame.Gameplay
                 .OnComplete(() => Destroy(flameObject));
         }
 
-        /// <summary>Tiny white stars spray out behind the flame, backward and to the sides, and vanish quickly.</summary>
+        /// <summary>The flame's sway rhythm 'seconds' after 'start' (in radians; one full sway is 2π).</summary>
+        private float GetFlameRhythm(float start, float seconds)
+        {
+            return start + seconds * flameFlickerSpeed * 2f * Mathf.PI;
+        }
+
+        /// <summary>
+        /// Tiny white stars drift slowly out behind the flame, backward and to the sides, stay bright for a moment,
+        /// then vanish quickly.
+        /// </summary>
         private void SprayFlameStars(Vector3 position, Vector3 forward, float cellWidth)
         {
             for (int i = 0; i < flameStarsPerPuff; i++)
