@@ -27,6 +27,10 @@ namespace BlastGame.Gameplay
 
         private const float HalfCell = 0.5f;
 
+        // Item art is a little taller than its cell and sticks out below it by up to this share of a cell
+        // (a cube is 1.62 tall in a 1.42 cell: 0.1 above and below).
+        private const float ArtOverhang = 0.1f;
+
         // A big turn can pop ~90 items (a ring, stars and a few fragments each, 3-4 tweens per piece)
         // while up to a dozen rocket halves leave flames and stars behind.
         private const int TweenCapacity = 4000;
@@ -338,7 +342,8 @@ namespace BlastGame.Gameplay
         /// Items fall into the gaps and new cubes drop in from above, each right after the gaps below it opened.
         /// An item that has to finish something first (crack from its own hit, or appear as a new special item)
         /// holds back itself and everything above it in its column, so falling items stay in order and never overlap.
-        /// New cubes stack right on top of their column, so they fall with the cubes below them without a gap.
+        /// New cubes wait just out of sight above the frame and fall in the same time as their column, so they come into
+        /// view already falling right behind it, close the small gap on the way down and land together with it.
         /// </summary>
         private void ScheduleFalls(Sequence sequence, TurnResult result, ExplosionTimeline explosionTimeline,
             FallTimeline fallTimeline, float specialReadyTime)
@@ -362,19 +367,28 @@ namespace BlastGame.Gameplay
                 sequence.Insert(fallTimeline.GetStartTime(move.From), view.PlayFall(GetLocalPosition(move.To, move.Item.Size), move.Distance));
             }
 
+            Vector3 spawnLift = new Vector3(0f, GetSpawnLift(), 0f);
+
             for (int i = 0; i < result.Spawns.Count; i++)
             {
                 ItemMove move = result.Spawns[i];
-                ItemView view = CreateView(move.Item, GetLocalPosition(move.From, move.Item.Size));
-                GameObject viewObject = view.gameObject;
-                float startTime = fallTimeline.GetStartTime(move.From);
+                ItemView view = CreateView(move.Item, GetLocalPosition(move.From, move.Item.Size) + spawnLift);
 
-                // Hidden while it waits right above the board (part of it would show over the frame's top edge);
-                // it appears the moment it starts to fall, and slides in from behind the top of the frame with its column.
-                viewObject.SetActive(false);
-                sequence.InsertCallback(startTime, () => viewObject.SetActive(true));
-                sequence.Insert(startTime, view.PlayFall(GetLocalPosition(move.To, move.Item.Size), move.Distance));
+                // Given its column's fall time (the model's distance, without the lift), it falls a little faster than
+                // the cubes below it, so the small gap closes on the way down and they land together.
+                sequence.Insert(fallTimeline.GetStartTime(move.From),
+                    view.PlayFall(GetLocalPosition(move.To, move.Item.Size), move.Distance));
             }
+        }
+
+        /// <summary>
+        /// How far above their spot in the refill stack new cubes wait (board units): just enough to clear the frame's
+        /// padding plus the bit of art sticking out below a cell, so no part of a waiting cube shows inside the board mask,
+        /// and no more, so they follow their column closely.
+        /// </summary>
+        private float GetSpawnLift()
+        {
+            return framePadding + cellSize.y * ArtOverhang;
         }
 
         /// <summary>
