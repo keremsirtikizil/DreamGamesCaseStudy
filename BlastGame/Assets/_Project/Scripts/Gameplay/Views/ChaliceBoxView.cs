@@ -5,8 +5,9 @@ namespace BlastGame.Gameplay
 {
     /// <summary>
     /// The chalice box: once its door is open, the chalices still to collect stand on its two shelves.
-    /// Every chalice collected pops off from a random spot, hops, spins and falls off the screen,
-    /// and when the last one is gone the box breaks.
+    /// Every hit makes the box wobble, and every chalice on it wobble in its own way on top of that.
+    /// Every chalice collected pops off from a random spot, from right where its wobble has taken it, hops, spins and falls
+    /// off the screen, and when the last one is gone the box breaks.
     /// </summary>
     public class ChaliceBoxView : ItemView
     {
@@ -39,8 +40,17 @@ namespace BlastGame.Gameplay
         [Tooltip("How much higher each chalice sits per step away from the middle (further back on the shelf).")]
         [SerializeField] private float depthRise = 0.03f;
 
+        [Tooltip("How the whole box wobbles when it is hit.")]
+        [SerializeField] private WobbleSettings boxWobble = new WobbleSettings(6f, 0.04f, 6f, 0.3f);
+
+        [Tooltip("How each chalice wobbles on its shelf when the box is hit, on top of the box's own wobble.")]
+        [SerializeField] private WobbleSettings chaliceWobble = new WobbleSettings(8f, 0.05f, 7f, 0.3f);
+
         private readonly List<SpriteRenderer> _chalices = new List<SpriteRenderer>();
         private ChaliceBox _box;
+
+        // The box's own wobble; every chalice carries its own.
+        private Wobble _wobble;
 
         public override bool CanShow(Item item)
         {
@@ -54,15 +64,20 @@ namespace BlastGame.Gameplay
 
             _box = box;
             base.Show(item, sprite, width);
+            _wobble = Wobble.AddTo(gameObject, boxWobble, width);
             CreateChalices(_box.Health);
             SyncChalices();
         }
 
-        /// <summary>After every hit: the door may have opened (new sprite), and chalices may have been collected.</summary>
+        /// <summary>
+        /// After every hit: the door may have opened (new sprite), and chalices may have been collected; they pop off from
+        /// wherever their wobble has taken them. Then the box and every chalice still on it wobble.
+        /// </summary>
         public override bool OnHit(Sprite newSprite)
         {
             bool lookChanged = base.OnHit(newSprite);
             SyncChalices();
+            KickWobbles();
             return lookChanged;
         }
 
@@ -76,6 +91,7 @@ namespace BlastGame.Gameplay
         /// <summary>
         /// Places the chalices on the two shelves, 5 per shelf, overlapping like a display:
         /// the middle one in front, each one further out a little smaller, higher and behind its neighbour.
+        /// Each one gets its own wobble.
         /// </summary>
         private void CreateChalices(int count)
         {
@@ -104,6 +120,7 @@ namespace BlastGame.Gameplay
 
                 SpriteRenderer chaliceRenderer = SpriteFactory.Create(chaliceSprite, transform, new Vector3(x, y, 0f), scale, sortingOrder);
                 chaliceRenderer.maskInteraction = MainRenderer.maskInteraction;
+                Wobble.AddTo(chaliceRenderer.gameObject, chaliceWobble, chaliceSprite.bounds.size.x * scale);
                 _chalices.Add(chaliceRenderer);
             }
         }
@@ -118,21 +135,33 @@ namespace BlastGame.Gameplay
                 PopRandomChalice();
         }
 
+        /// <summary>The box and every chalice still on it wobble, each picking its own way to tilt and swing.</summary>
+        private void KickWobbles()
+        {
+            _wobble.Kick();
+
+            for (int i = 0; i < _chalices.Count; i++)
+                _chalices[i].GetComponent<Wobble>().Kick();
+        }
+
         private void PopAllChalices()
         {
             while (_chalices.Count > 0)
                 PopRandomChalice();
         }
 
-        /// <summary>A random chalice from the shelves hops up, spins and falls off the screen.</summary>
+        /// <summary>A random chalice from the shelves hops up, spins and falls off the screen, starting from wherever its wobble has taken it.</summary>
         private void PopRandomChalice()
         {
             int index = Random.Range(0, _chalices.Count);
             SpriteRenderer chalice = _chalices[index];
             _chalices.RemoveAt(index);
 
-            // Move it out of the box (keeping its place on screen), so it survives the box being destroyed,
-            // and free it from the board mask, so it can fall past the frame and off the screen.
+            // Its wobble stops right where it is, so the throw below starts from its current spot and tilt.
+            chalice.GetComponent<Wobble>().Stop();
+
+            // Move it out of the box (keeping its place and tilt on screen, box wobble included), so it survives the box
+            // being destroyed, and free it from the board mask, so it can fall past the frame and off the screen.
             chalice.transform.SetParent(transform.parent, true);
             chalice.enabled = true;
             chalice.maskInteraction = SpriteMaskInteraction.None;
