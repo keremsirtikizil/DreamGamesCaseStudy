@@ -4,8 +4,8 @@ using UnityEngine;
 namespace BlastGame.Gameplay
 {
     /// <summary>
-    /// Flies rocket halves across the board and on off the screen, leaving a glowing trail, a waving flame with tiny
-    /// stars drifting out behind it, and twinkling stars along the trail.
+    /// Flies rocket halves across the board and on off the screen, leaving a glowing trail that dies away in a thin tip,
+    /// a waving rocket flame with tiny stars drifting out behind it, and twinkling stars along the trail.
     /// Like BreakEffectPlayer, it only knows sprites and positions, nothing about the game rules.
     /// </summary>
     public class RocketEffectPlayer : MonoBehaviour
@@ -20,19 +20,30 @@ namespace BlastGame.Gameplay
         private const float TailOffset = HalfSizeInCells * 0.5f;
 
         // The trail texture: brightest along its middle, fading toward the top and bottom edges and toward its back end.
-        // Higher sharpness = a thinner bright part.
-        private const int GlowTextureSize = 32;
+        // Higher sharpness = a thinner bright part. Big enough for the trail's thin tip to stay smooth.
+        private const int GlowTextureSize = 64;
         private const float GlowSharpness = 3f;
         private const string GlowSpriteName = "RocketTrailGlow";
 
         // Only this back part of the trail fades out; the rest, up to the rocket, stays at full brightness (1 = fade all along).
         private const float TrailFadePortion = 0.5f;
 
-        // A flame puff grows to this multiple of its size while it fades.
+        // Over its fading part the trail also narrows, to this share of its width at the very back: a thin tip like a flame's.
+        private const float TrailTipWidth = 0.2f;
+
+        // A flame puff keeps getting longer as it trails back, up to this multiple of its size.
         private const float FlameGrowth = 1.8f;
 
         // A flame puff is this much longer than it is wide, stretched along the flight.
         private const float FlameStretch = 1.3f;
+
+        // A flame puff's thickness, as a multiple of its size: thin at both ends of its life (shooting out of the nozzle,
+        // dying away) and thickest halfway through. Along the flame that reads as thin, thick in the middle, thin.
+        private const float FlameEndsWidth = 0.4f;
+        private const float FlameMiddleWidth = 1.5f;
+
+        // A flame puff turns from its nozzle colour to its main colour over this first part of its life.
+        private const float FlameColorTurnPortion = 0.35f;
 
         // Over its life a flame puff trails this far back behind the rocket, in cells.
         private const float FlameDrift = 0.35f;
@@ -69,13 +80,13 @@ namespace BlastGame.Gameplay
         [Header("Flame (puffs left behind the rocket)")]
         [SerializeField] private Sprite flameSprite;
 
-        [Tooltip("A flame puff's colour when it is born, hottest.")]
-        [SerializeField] private Color flameInnerColor = new Color(1f, 0.98f, 0.65f, 1f);
+        [Tooltip("The flame's colour right at the nozzle: a touch of red.")]
+        [SerializeField] private Color flameNozzleColor = new Color(1f, 0.55f, 0.15f, 1f);
 
-        [Tooltip("The colour it cools to as it fades out.")]
-        [SerializeField] private Color flameOuterColor = new Color(1f, 0.8f, 0.15f, 1f);
+        [Tooltip("The yellow the flame quickly turns into after leaving the nozzle.")]
+        [SerializeField] private Color flameColor = new Color(1f, 0.95f, 0.4f, 1f);
 
-        [Tooltip("Flame puff size, in cells.")]
+        [Tooltip("Flame puff size, in cells. At its thickest a puff is 1.5 times this wide.")]
         [SerializeField] private float flameSize = 0.55f;
 
         [Tooltip("How long a flame puff lives, in seconds.")]
@@ -268,10 +279,13 @@ namespace BlastGame.Gameplay
         }
 
         /// <summary>
-        /// A flame puff that moves like a lick of real fire. It is born hot (yellow-white) and cools to orange as it fades,
-        /// trails back behind the rocket as it grows, and waves: its length and width pulse gently while it sways and leans
-        /// from side to side, its older part swaying the most. It follows the rocket's shared rhythm, so all the puffs wave
-        /// together as one flame. It is mirrored at random so the texture doesn't repeat. Skipped if no flame sprite is set.
+        /// A flame puff that moves like part of a real rocket flame. It shoots out of the nozzle thin and with a touch of red,
+        /// quickly turns yellow, swells to its thickest halfway through its life, then thins out again and fades away,
+        /// all while it trails back behind the rocket and gets longer. The rocket moves on meanwhile, so along the flame this
+        /// reads as: thin and reddish at the nozzle, thick and yellow in the middle, thin at the end.
+        /// It waves with the rocket's shared rhythm (its length and width pulse gently while it sways and leans, its older
+        /// part swaying the most), so all the puffs wave together as one flame. It is mirrored at random so the texture
+        /// doesn't repeat. Skipped if no flame sprite is set.
         /// </summary>
         /// <param name="rhythmAtBirth">Where the rocket's shared flame rhythm is when this puff is born.</param>
         private void SpawnFlame(Vector3 position, Vector3 forward, Vector3 side, float cellWidth, float rhythmAtBirth)
@@ -280,7 +294,9 @@ namespace BlastGame.Gameplay
                 return;
 
             float scale = flameSize * cellWidth / flameSprite.bounds.size.x;
-            SpriteRenderer flame = CreateEffectSprite(flameSprite, transform, position, scale, BoardSortingOrders.RocketFlames, flameInnerColor);
+
+            // Starts at scale 0; its first update gives it its shape.
+            SpriteRenderer flame = CreateEffectSprite(flameSprite, transform, position, 0f, BoardSortingOrders.RocketFlames, flameNozzleColor);
             Transform flameTransform = flame.transform;
             GameObject flameObject = flame.gameObject;
 
@@ -295,20 +311,23 @@ namespace BlastGame.Gameplay
                     // A quarter beat after the sway, so it stretches out as it swings through the middle.
                     float pulse = Mathf.Cos(rhythm);
 
-                    // Grows fast at first, then slower.
-                    float growth = Mathf.Lerp(1f, FlameGrowth, 1f - (1f - progress) * (1f - progress));
+                    // It keeps getting longer as it trails back (fast at first, then slower)...
+                    float length = scale * FlameStretch * Mathf.Lerp(1f, FlameGrowth, 1f - (1f - progress) * (1f - progress));
+
+                    // ...while its thickness swells and shrinks: thin out of the nozzle, thickest halfway, thin as it dies away.
+                    float thickness = scale * Mathf.Lerp(FlameEndsWidth, FlameMiddleWidth, Mathf.Sin(progress * Mathf.PI));
 
                     flameTransform.localPosition = position
                                                    - forward * (FlameDrift * cellWidth * progress)
                                                    + side * (sway * flameSway * cellWidth * progress);
                     flameTransform.localRotation = Quaternion.Euler(0f, 0f, flightAngle + sway * FlameLean);
                     flameTransform.localScale = new Vector3(
-                        mirror * scale * growth * FlameStretch * (1f + flameFlicker * pulse),
-                        scale * growth * (1f - flameFlicker * WidthFlickerShare * pulse),
+                        mirror * length * (1f + flameFlicker * pulse),
+                        thickness * (1f - flameFlicker * WidthFlickerShare * pulse),
                         1f);
 
-                    // Hot at first, cooling to orange while it fades out (slowly at first, faster at the end).
-                    Color color = Color.Lerp(flameInnerColor, flameOuterColor, progress);
+                    // A touch of red at the nozzle turning quickly to yellow; it fades out slowly at first, faster at the end.
+                    Color color = Color.Lerp(flameNozzleColor, flameColor, progress / FlameColorTurnPortion);
                     color.a *= 1f - progress * progress;
                     flame.color = color;
                 })
@@ -346,8 +365,9 @@ namespace BlastGame.Gameplay
         }
 
         /// <summary>
-        /// A white square texture for the trail: brightest along its middle row, fading smoothly toward the top and bottom
-        /// edges, and over its back part toward its left side, which is the trail's back end (the right side is under the rocket).
+        /// A white square texture for the trail: brightest along its middle row and fading smoothly toward the top and bottom
+        /// edges. Over its back part (its left side, the trail's back end; the right side is under the rocket) it fades out and
+        /// narrows at the same time, so the trail dies away in a thin tip like the end of a flame.
         /// </summary>
         private static Texture2D CreateGlowTexture()
         {
@@ -355,17 +375,23 @@ namespace BlastGame.Gameplay
             texture.wrapMode = TextureWrapMode.Clamp;
             texture.filterMode = FilterMode.Bilinear;
 
-            for (int y = 0; y < GlowTextureSize; y++)
+            for (int x = 0; x < GlowTextureSize; x++)
             {
-                // -1 at the bottom edge, 0 in the middle, 1 at the top edge.
-                float offset = (y + 0.5f) / GlowTextureSize * 2f - 1f;
-                float across = Mathf.Exp(-offset * offset * GlowSharpness);
+                // 0 at the back end, rising softly to 1 by the end of the fading part.
+                float along = Mathf.SmoothStep(0f, 1f, (x + 0.5f) / GlowTextureSize / TrailFadePortion);
 
-                for (int x = 0; x < GlowTextureSize; x++)
+                // Narrower toward the back end, down to a thin tip.
+                float width = Mathf.Lerp(TrailTipWidth, 1f, along);
+
+                // It narrows faster than it fades, so the thin tip stays visible for a moment, like the end of a flame.
+                float fade = Mathf.Sqrt(along);
+
+                for (int y = 0; y < GlowTextureSize; y++)
                 {
-                    // 0 at the back end, rising softly to full brightness by the end of the fading part.
-                    float along = Mathf.SmoothStep(0f, 1f, (x + 0.5f) / GlowTextureSize / TrailFadePortion);
-                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, across * along));
+                    // -1 at the bottom edge, 0 in the middle, 1 at the top edge, measured against the width here.
+                    float offset = ((y + 0.5f) / GlowTextureSize * 2f - 1f) / width;
+                    float across = Mathf.Exp(-offset * offset * GlowSharpness);
+                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, across * fade));
                 }
             }
 
