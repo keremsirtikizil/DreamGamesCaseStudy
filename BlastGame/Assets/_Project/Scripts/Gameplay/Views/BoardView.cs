@@ -338,7 +338,7 @@ namespace BlastGame.Gameplay
         /// Items fall into the gaps and new cubes drop in from above, each right after the gaps below it opened.
         /// An item that has to finish something first (crack from its own hit, or appear as a new special item)
         /// holds back itself and everything above it in its column, so falling items stay in order and never overlap.
-        /// New cubes wait completely above the frame, so nothing of them shows until they drop in.
+        /// New cubes stack right on top of their column, so they fall with the cubes below them without a gap.
         /// </summary>
         private void ScheduleFalls(Sequence sequence, TurnResult result, ExplosionTimeline explosionTimeline,
             FallTimeline fallTimeline, float specialReadyTime)
@@ -362,28 +362,19 @@ namespace BlastGame.Gameplay
                 sequence.Insert(fallTimeline.GetStartTime(move.From), view.PlayFall(GetLocalPosition(move.To, move.Item.Size), move.Distance));
             }
 
-            // The refill stack waits a few whole cells higher than the model places it, out of sight above the frame;
-            // counting those cells in the fall keeps new cubes falling at the same speed as everything else.
-            int spawnLiftCells = GetSpawnLiftCells();
-            Vector3 spawnLift = new Vector3(0f, spawnLiftCells * cellSize.y, 0f);
-
             for (int i = 0; i < result.Spawns.Count; i++)
             {
                 ItemMove move = result.Spawns[i];
-                ItemView view = CreateView(move.Item, GetLocalPosition(move.From, move.Item.Size) + spawnLift);
-                sequence.Insert(fallTimeline.GetStartTime(move.From),
-                    view.PlayFall(GetLocalPosition(move.To, move.Item.Size), move.Distance + spawnLiftCells));
-            }
-        }
+                ItemView view = CreateView(move.Item, GetLocalPosition(move.From, move.Item.Size));
+                GameObject viewObject = view.gameObject;
+                float startTime = fallTimeline.GetStartTime(move.From);
 
-        /// <summary>
-        /// How many whole cells higher than their spot in the refill stack new cubes wait: enough to clear the frame's
-        /// padding plus up to half a cell of art sticking out of a cell (cube art is taller than a cell), so no part of
-        /// a waiting cube shows inside the board mask.
-        /// </summary>
-        private int GetSpawnLiftCells()
-        {
-            return Mathf.CeilToInt((framePadding + cellSize.y * HalfCell) / cellSize.y);
+                // Hidden while it waits right above the board (part of it would show over the frame's top edge);
+                // it appears the moment it starts to fall, and slides in from behind the top of the frame with its column.
+                viewObject.SetActive(false);
+                sequence.InsertCallback(startTime, () => viewObject.SetActive(true));
+                sequence.Insert(startTime, view.PlayFall(GetLocalPosition(move.To, move.Item.Size), move.Distance));
+            }
         }
 
         /// <summary>
