@@ -1,0 +1,94 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ee22b2fe7ab94222beaf5e9fa2630f4, type: 3}
+  m_Name: ItemSpriteCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::BlastGame.Gameplay.ItemSpriteCatalog
+  redCube: {fileID: 21300000, guid: 35bfd82191ebb4af584f22f16a0137fc, type: 3}
+  greenCube: {fileID: 21300000, guid: 8127187c8ae7b4a628eefb6676ad92c6, type: 3}
+  blueCube: {fileID: 21300000, guid: 49e16b7d843b34efebc4eb224aecc3fc, type: 3}
+  yellowCube: {fileID: 21300000, guid: 58a7280bb3dd84fdf92d8e9107c6d49c, type: 3}
+  horizontalRocket: {fileID: 21300000, guid: fa24135af0aa04c70a35fe78f36c3b23, type: 3}
+  verticalRocket: {fileID: 21300000, guid: 0f694c78de4d546e9824c42898ab5394, type: 3}
+  tnt: {fileID: 21300000, guid: 8172bd20815744cb7beed1ca7093cd02, type: 3}
+  stone: {fileID: 21300000, guid: d38987e146daf4a79a74d37a6b1bf40d, type: 3}
+  vase: {fileID: 21300000, guid: 6b4d953b5499e497aa4462f626b44038, type: 3}
+  crackedVase: {fileID: 21300000, guid: 770bc25b5952745daa66a33765a997e4, type: 3}
+  chaliceBoxClosed: {fileID: 21300000, guid: 252dcd007e753416ebd75e603d6ca5c2, type: 3}
+  chaliceBoxOpen: {fileID: 21300000, guid: a9b801c5ad2b54061bced22e37db4bbe, type: 3}
+  chalice: {fileID: 21300000, guid: 43001e342404643e2bb937acbd3d5202, type: 3}
+  rocketHalfLeft: {fileID: 21300000, guid: 3b21819be6e30473ebfe372c03fd9559, type: 3}
+  rocketHalfRight: {fileID: 21300000, guid: ded61b935ace4450fa29baa60a80d17a, type: 3}
+  rocketHalfUp: {fileID: 21300000, guid: 1c6c2741e5d564ae5aa54b00cebd8cda, type: 3}
+  rocketHalfDown: {fileID: 21300000, guid: 103f2c94795fc470b980447fdfc9add8, type: 3}
+  redCubeParticles:
+    sprites:
+    - {fileID: 21300000, guid: 4e4c2cd4fcec54aff805acef546330ac, type: 3}
+    scale: 0.15
+    mode: 0
+  greenCubeParticles:
+    sprites:
+    - {fileID: 21300000, guid: 345e103ee5e5a40af92c663dc1903260, type: 3}
+    scale: 0.15
+    mode: 0
+  blueCubeParticles:
+    sprites:
+    - {fileID: 21300000, guid: e9154c88cd398428d934de28ceec0d50, type: 3}
+    scale: 0.15
+    mode: 0
+  yellowCubeParticles:
+    sprites:
+    - {fileID: 21300000, guid: 7d8331d09da1a4ca2965bbcffd01d812, type: 3}
+    scale: 0.15
+    mode: 0
+  vaseParticles:
+    sprites:
+    - {fileID: 21300000, guid: 5ed140e1493f641c39ed09f5627ecdda, type: 3}
+    - {fileID: 21300000, guid: a7edc55007b3643fa95954760156eb53, type: 3}
+    - {fileID: 21300000, guid: 0d360cbe3fe984983a0684fbe86cb7be, type: 3}
+    scale: 0.2
+    mode: 0
+  stoneParticles:
+    sprites:
+    - {fileID: 21300000, guid: 851882ddeab9640bd945984d12229218, type: 3}
+    - {fileID: 21300000, guid: 6eb7e6f78b32149339c26fed85d7f459, type: 3}
+    - {fileID: 21300000, guid: d6c4050166ff9477b8bf0ae516bf2833, type: 3}
+    scale: 0.28
+    mode: 0
+  chaliceBoxParticles:
+    sprites:
+    - {fileID: 21300000, guid: 4fa0084a71358423c9d0e55a4b02c0c6, type: 3}
+    - {fileID: 21300000, guid: 9cfecf27e47e84f1e9c3795dd2aa7af2, type: 3}
+    - {fileID: 21300000, guid: ad0096c5bbd754c54994f09c8cc2e4ad, type: 3}
+    - {fileID: 21300000, guid: 79cacf6115fac4e0381295e4dae77cf8, type: 3}
+    - {fileID: 21300000, guid: c50e4aa5e5bc44fadaecb0a21b6fe1f3, type: 3}
+    scale: 0.9
+    mode: 1
+  chaliceBoxDoorParticles:
+    sprites:
+    - {fileID: 21300000, guid: bfc2389f61d5a412385b9e72345c76d0, type: 3}
+    - {fileID: 21300000, guid: 321a2bdd9b697430e85519ffe5da907a, type: 3}
+    - {fileID: 21300000, guid: 4dfab48df3f6646b7a2a1e74950a4d69, type: 3}
+    - {fileID: 21300000, guid: f4ba2015b43ad497da941e0487035978, type: 3}
+    - {fileID: 21300000, guid: 0d64aee07623742edbbb7a1cf36d03e3, type: 3}
+    - {fileID: 21300000, guid: 2b39ab43f8ee34515842efaa3ba8657c, type: 3}
+    - {fileID: 21300000, guid: 9dfe4b7721f4d497e8fd05dcf24ff25a, type: 3}
+    - {fileID: 21300000, guid: e4716dae888314dc792f9a0b98b654ea, type: 3}
+    - {fileID: 21300000, guid: 89618ad0efdd944c698366cc764b1151, type: 3}
+    - {fileID: 21300000, guid: d0b2bde6dac984fbab6d89a025bf0367, type: 3}
+    scale: 0.9
+    mode: 1
+  tntParticles:
+    sprites:
+    - {fileID: 21300000, guid: 278ed08d4b1744d6180121e1c2142d0e, type: 3}
+    - {fileID: 21300000, guid: f453cb165d41a40bd8ce59ec6f362e11, type: 3}
+    scale: 0.3
+    mode: 0
