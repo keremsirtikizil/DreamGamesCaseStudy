@@ -1,24 +1,16 @@
 namespace BlastGame.Gameplay
 {
-    public enum CubeColor
-    {
-        Red,
-        Green,
-        Blue,
-        Yellow
-    }
-
+    /// <summary>A coloured cube. Tapping a group of 2 or more touching cubes of the same colour blasts them.</summary>
     public class Cube : Item
     {
-        public CubeColor Color { get; }
-
         public Cube(CubeColor color)
         {
             Color = color;
         }
 
+        public CubeColor Color { get; }
+
         public override bool CanFall => true;
-        public override bool CanBeTapped => true;
 
         public override void TakeHit(DamageSource source)
         {

@@ -1,10 +1,12 @@
 namespace BlastGame.Gameplay
 {
-    /// <summary>Base class for Rocket and TNT.</summary>
+    /// <summary>
+    /// Base class for Rocket and TNT. A special item explodes when it is tapped or when another explosion reaches it,
+    /// and each kind says what its explosion does (CreateExplosion).
+    /// </summary>
     public abstract class SpecialItem : Item
     {
         public override bool CanFall => true;
-        public override bool CanBeTapped => true;
 
         /// <summary>True for items that blow up with a blast (TNT); false for items that only fire rockets.</summary>
         public virtual bool IsExplosive => false;
