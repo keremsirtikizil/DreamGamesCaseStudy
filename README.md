@@ -96,7 +96,7 @@ animate) and a small **controller** that connects them.
 | `ComboRule` (3 combos), `ComboRules` | Which combo a group of special items makes, and its explosion. |
 | `LevelSession`, `LevelGoals`, `Goal`, `MoveCounter` | Moves, goals, win and loss. |
 
-**View** (`Scripts/Gameplay/Views`)
+**View** (`Scripts/Gameplay/Views`: `Board/`, `Items/`, `Effects/`, `UI/`, and shared helpers at the top)
 
 | Class | Responsibility |
 |---|---|
@@ -144,7 +144,9 @@ BlastGame/Assets/_Project
         ├── Board/        board model and turn resolution
         ├── Items/        Item, DamageSource, Cubes/, Obstacles/, SpecialItems/ (Combos/, Explosions/, Recipes/)
         ├── Level/        session, goals, moves
-        └── Views/        BoardView, item views, timelines, sprite catalog
+        └── Views/        shared drawing helpers: BoardSortingOrders, SpriteFactory, ScreenBounds
+            ├── Board/    BoardView and its timing: ExplosionTimeline, FallTimeline
+            ├── Items/    ItemView and its subclasses, StripedMiddle, ItemSpriteCatalog
             ├── Effects/  effect players and their settings
             └── UI/       top bar, goals, celebration, fail popup
 ```
