@@ -3,6 +3,7 @@ using UnityEngine;
 
 namespace BlastGame.Gameplay
 {
+    /// <summary>The board's falls (always straight down) and the refill from the top, applied at the end of every turn.</summary>
     public static class Gravity
     {
         /// <summary>
