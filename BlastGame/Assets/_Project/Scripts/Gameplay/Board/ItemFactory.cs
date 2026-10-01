@@ -59,10 +59,9 @@ namespace BlastGame.Gameplay
             return new Cube(color);
         }
 
-        
-        /// <summary>Creates the special item a recipe describes, using this factory's random source.
-        /// Preferred this since the factory stays the only place where an item is created + everything uses same random source to preserve
-        /// randomness of the distribution across the game
+        /// <summary>
+        /// Creates the special item a recipe describes. It goes through the factory so that every item is still created in
+        /// one place, and every random choice (cube colours, rocket directions) comes from the same random source.
         /// </summary>
         public SpecialItem CreateSpecialItem(SpecialItemRecipe recipe)
         {

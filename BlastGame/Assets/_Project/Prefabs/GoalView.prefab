@@ -87,7 +87,7 @@ GameObject:
   - component: {fileID: 1495547558002740958}
   - component: {fileID: 2438153065937149725}
   m_Layer: 5
-  m_Name: "Check\t"
+  m_Name: Check
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

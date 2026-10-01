@@ -1,5 +1,6 @@
 namespace BlastGame.Gameplay
 {
+    /// <summary>A stone: only explosions damage it, one hit breaks it, and it doesn't fall.</summary>
     public class Stone : Obstacle
     {
         private const int StartHealth = 1;

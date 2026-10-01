@@ -1,18 +1,17 @@
 namespace BlastGame.Gameplay
 {
-    public enum DamageType
+    /// <summary>
+    /// One blast or one explosion. Every cell it hits gets the same source, so an item can tell a new hit from another
+    /// cell of the same one (e.g. a vase takes at most one damage from a single blast).
+    /// Sealed: a source only carries what kind of hit it is.
+    /// </summary>
+    public sealed class DamageSource
     {
-        Blast, // cubes popped next to the item
-        Explosion // tnt exploded inside the damage range
-    }
-
-    public sealed class DamageSource //no inheritance
-    {
-        public DamageType Type { get; }
-
         public DamageSource(DamageType type)
         {
             Type = type;
         }
+
+        public DamageType Type { get; }
     }
 }

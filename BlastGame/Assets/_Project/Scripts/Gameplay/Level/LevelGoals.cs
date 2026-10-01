@@ -40,11 +40,8 @@ namespace BlastGame.Gameplay
             }
         }
 
-        /// <summary>
-        /// Recounts what's left of each goal from the obstacles still on the board.
-        /// Returns the goals this recount completed (not complete before, complete now).
-        /// </summary>
-        public IReadOnlyList<Goal> Recount(Board board)
+        /// <summary>Recounts what's left of each goal from the obstacles still on the board.</summary>
+        public void Recount(Board board)
         {
             int[] remaining = new int[_goals.Count];
             List<Obstacle> obstacles = FindObstacles(board);
@@ -57,18 +54,8 @@ namespace BlastGame.Gameplay
                     remaining[goalIndex] += obstacles[i].GoalAmount;
             }
 
-            List<Goal> completed = new List<Goal>();
-
             for (int g = 0; g < _goals.Count; g++)
-            {
-                bool wasComplete = _goals[g].IsComplete;
                 _goals[g].SetRemaining(remaining[g]);
-
-                if (!wasComplete && _goals[g].IsComplete)
-                    completed.Add(_goals[g]);
-            }
-
-            return completed;
         }
 
         private int IndexOf(Type obstacleType)

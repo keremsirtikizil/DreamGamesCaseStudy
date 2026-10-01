@@ -4,6 +4,7 @@ using UnityEngine;
 
 namespace BlastGame.Gameplay
 {
+    /// <summary>Finds groups of touching items: same-coloured cubes to blast, and adjacent special items for combos.</summary>
     public static class GroupFinder
     {
         /// <summary>All cubes of the same color connected to 'start' through direct neighbours, including 'start'.</summary>

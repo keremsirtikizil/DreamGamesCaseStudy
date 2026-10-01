@@ -5,8 +5,9 @@ namespace BlastGame.Gameplay
 {
     /// <summary>
     /// A special item on the board (a rocket or a TNT). When a merge creates one, it pops in while a bright shine flashes
-    /// over it and stars burst out around it; each kind adds its own move on top (see PlayCreationEffects).
-    /// Nothing of this plays when it is set off, and special items that start in the level just sit there.
+    /// over it, and once it stands fully in view, with the merged cubes gone, stars burst out around it. Each kind adds its
+    /// own move on top (see PlayCreationEffects). Nothing of this plays when it is set off, and special items that start
+    /// in the level just sit there.
     /// </summary>
     public abstract class SpecialItemView : ItemView
     {
@@ -39,6 +40,10 @@ namespace BlastGame.Gameplay
         [Tooltip("How far the stars fly out from the item's centre, in cells.")]
         [SerializeField] private float starReach = 0.7f;
 
+        [Tooltip("Extra wait, in seconds, after the item has fully popped in (and the merged cubes are gone) before the stars burst. 0 = right then.")]
+        [Min(0f)]
+        [SerializeField] private float starDelay;
+
         /// <summary>The item's width on the board (one cell); the creation effects are sized by it.</summary>
         protected float Width { get; private set; }
 
@@ -49,26 +54,26 @@ namespace BlastGame.Gameplay
         }
 
         /// <summary>
-        /// Pops in like any new item, taking exactly as long, so the board's timing stays the same. At the same moment the
-        /// creation effects start (see PlayCreationEffects); they play on by themselves. Sealed, so no kind of special item
-        /// can change how long the pop takes.
+        /// Pops in like any new item, taking exactly as long, so the board's timing stays the same. The creation effects
+        /// start with the pop (see PlayCreationEffects); the stars wait until the pop is over, which is the moment the
+        /// merged cubes have arrived and gone. Sealed, so no kind of special item can change how long the pop takes.
         /// </summary>
         public sealed override Tween PlayAppear()
         {
             Sequence appear = DOTween.Sequence();
             appear.Append(base.PlayAppear());
             appear.InsertCallback(0f, PlayCreationEffects);
+            appear.AppendCallback(StartStars);
             return appear;
         }
 
         /// <summary>
-        /// Plays the moment a merge creates the item: the shine and the stars. Each kind of special item adds its own move
-        /// (a rocket spins its middle, a TNT twirls in) and calls this too.
+        /// Plays the moment a merge creates the item, while it pops in: the shine. Each kind of special item adds its own
+        /// move (a rocket spins its middle, a TNT twirls in) and calls this too.
         /// </summary>
         protected virtual void PlayCreationEffects()
         {
             FlashShine();
-            BurstStars();
         }
 
         /// <summary>
@@ -97,8 +102,23 @@ namespace BlastGame.Gameplay
         }
 
         /// <summary>
-        /// Stars burst out all around the item. They belong to the board, not the item, so they stay where they are
-        /// if the item falls or turns.
+        /// Runs once the item has fully popped in: the stars burst right away, or after 'starDelay'. The wait plays on by
+        /// itself (linked to the item), so it never makes the turn longer.
+        /// </summary>
+        private void StartStars()
+        {
+            if (starDelay <= 0f)
+            {
+                BurstStars();
+                return;
+            }
+
+            DOVirtual.DelayedCall(starDelay, BurstStars).SetLink(gameObject);
+        }
+
+        /// <summary>
+        /// Stars burst out all around the item, wherever it is at that moment. They belong to the board, not the item,
+        /// so they stay where they are if the item falls or turns.
         /// </summary>
         private void BurstStars()
         {
