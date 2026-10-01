@@ -2002,6 +2002,7 @@ MonoBehaviour:
   specialViewPrefabs:
   - {fileID: 168538364110813906, guid: 5a50afa755f4e46f1b290e71fbace4c5, type: 3}
   - {fileID: 7565300210723099766, guid: 731d7899c4d4d4decb489ef3e1e3006f, type: 3}
+  - {fileID: 2173560429415891165, guid: 47faa7531a6554188be0a45a1b98a964, type: 3}
   spriteCatalog: {fileID: 11400000, guid: f4653a6c519104e3ebde3e5cb6712d12, type: 2}
   frame: {fileID: 266696788}
   mask: {fileID: 1859771300}

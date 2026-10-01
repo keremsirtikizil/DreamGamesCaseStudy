@@ -4,18 +4,13 @@ using UnityEngine;
 namespace BlastGame.Gameplay
 {
     /// <summary>
-    /// A rocket on the board. When a merge creates it, it pops in while its striped middle spins around its own axis and
-    /// slows to a stop exactly where the art has its stripes, a bright shine flashes over it and stars burst out around it.
-    /// Nothing of this plays when it is set off, and rockets that start in the level just sit there.
+    /// A rocket on the board. When a merge creates it, its striped middle spins around its own axis and slows to a stop
+    /// exactly where the art has its stripes, along with the shine and stars of every new special item.
     /// </summary>
-    public class RocketView : ItemView
+    public class RocketView : SpecialItemView
     {
-        // Drawn over the rocket in this order: first the spinning stripes, then the shine.
+        // The spinning stripes are drawn just above the rocket (and below the shine).
         private const int MiddleSortingOffset = 1;
-        private const int ShineSortingOffset = 2;
-
-        // The shine brightens during this part of its time, then fades for the rest.
-        private const float ShineRisePortion = 0.15f;
 
         private const string MiddleSpriteName = "RocketSpinningMiddle";
 
@@ -37,59 +32,16 @@ namespace BlastGame.Gameplay
         [Tooltip("Once stopped (lined up with the art), how long the drawn stripes take to fade into the rocket's own, in seconds.")]
         [SerializeField] private float settleDuration = 0.1f;
 
-        [Header("Shine")]
-        [Tooltip("Material for the bright copy of the rocket that flashes over it. An additive one (AdditiveGlow) makes it glow.")]
-        [SerializeField] private Material shineMaterial;
-
-        [Tooltip("How bright the shine gets at its peak (0 to 1).")]
-        [Range(0f, 1f)]
-        [SerializeField] private float shineStrength = 0.9f;
-
-        [Tooltip("How much bigger than the rocket the shine grows while it fades.")]
-        [SerializeField] private float shineGrowth = 1.15f;
-
-        [Tooltip("How long the shine lasts, in seconds.")]
-        [SerializeField] private float shineDuration = 0.4f;
-
-        [Header("Stars")]
-        [SerializeField] private Sparkle star =
-            new Sparkle(Color.white, new Vector2(0.08f, 0.16f), new Vector2(0.35f, 0.6f), 0.4f);
-
-        [SerializeField] private int starCount = 10;
-
-        [Tooltip("How far the stars fly out from the rocket's centre, in cells.")]
-        [SerializeField] private float starReach = 0.7f;
-
-        private float _width;
-
         public override bool CanShow(Item item)
         {
             return item is Rocket;
         }
 
-        public override void Show(Item item, Sprite sprite, float width)
+        /// <summary>A new rocket also spins its striped middle to a stop.</summary>
+        protected override void PlayCreationEffects()
         {
-            base.Show(item, sprite, width);
-            _width = width;
-        }
-
-        /// <summary>
-        /// Pops in like any new special item, taking exactly as long, so the board's timing stays the same. At the same
-        /// moment its middle starts to spin, it shines and stars burst out; those play on by themselves.
-        /// </summary>
-        public override Tween PlayAppear()
-        {
-            Sequence appear = DOTween.Sequence();
-            appear.Append(base.PlayAppear());
-            appear.InsertCallback(0f, PlayCreationEffects);
-            return appear;
-        }
-
-        private void PlayCreationEffects()
-        {
+            base.PlayCreationEffects();
             SpinMiddle();
-            FlashShine();
-            BurstStars();
         }
 
         /// <summary>The settings for this rocket's middle: the horizontal and vertical rocket art differ.</summary>
@@ -148,38 +100,6 @@ namespace BlastGame.Gameplay
             middle.Draw(pixels, turns);
             texture.SetPixels32(pixels);
             texture.Apply(false);
-        }
-
-        /// <summary>A bright copy of the rocket flashes over it and swells a little while it fades.</summary>
-        private void FlashShine()
-        {
-            SpriteRenderer shine = SpriteFactory.Create(MainRenderer.sprite, transform, Vector3.zero, 1f,
-                MainRenderer.sortingOrder + ShineSortingOffset);
-            shine.maskInteraction = MainRenderer.maskInteraction;
-            shine.color = new Color(1f, 1f, 1f, 0f);
-
-            if (shineMaterial != null)
-                shine.sharedMaterial = shineMaterial;
-
-            Transform shineTransform = shine.transform;
-            GameObject shineObject = shine.gameObject;
-            float riseDuration = shineDuration * ShineRisePortion;
-
-            Sequence flash = DOTween.Sequence().SetLink(shineObject);
-            flash.Append(shine.DOFade(shineStrength, riseDuration));
-            flash.Append(shine.DOFade(0f, shineDuration - riseDuration).SetEase(Ease.InQuad));
-            flash.Insert(0f, shineTransform.DOScale(shineGrowth, shineDuration).SetEase(Ease.OutQuad));
-            flash.OnComplete(() => Destroy(shineObject));
-        }
-
-        /// <summary>
-        /// Stars burst out all around the rocket. They belong to the board, not the rocket, so they stay where they are
-        /// if the rocket falls.
-        /// </summary>
-        private void BurstStars()
-        {
-            star.PlayBurst(transform.parent, transform.localPosition, starCount, starReach * _width, _width,
-                BoardSortingOrders.BreakStars);
         }
     }
 }
