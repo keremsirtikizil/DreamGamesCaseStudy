@@ -133,9 +133,10 @@ namespace BlastGame.Gameplay
 
         /// <summary>
         /// Animates everything that happened in one turn, then calls onComplete once the board has settled.
-        /// For each goal in 'completedGoals', 'onGoalCompleted' is called the moment its last obstacle breaks on screen.
+        /// The moment an obstacle does something toward its goal on screen (a vase breaks, chalices are collected),
+        /// 'onGoalProgress' is called with its type and how much, so the goals can count down right away.
         /// </summary>
-        public void PlayTurn(TurnResult result, IReadOnlyList<Goal> completedGoals, Action<Goal> onGoalCompleted, Action onComplete)
+        public void PlayTurn(TurnResult result, Action<Type, int> onGoalProgress, Action onComplete)
         {
             Sequence sequence = DOTween.Sequence().SetLink(gameObject);
             Vector3 tappedPosition = GetLocalPosition(result.TappedCell, Vector2Int.one);
@@ -148,10 +149,9 @@ namespace BlastGame.Gameplay
             // When each cell is emptied, so the items above can start falling right after.
             FallTimeline fallTimeline = new FallTimeline(FallDelayAfterEmptied);
 
-            ScheduleHits(sequence, result, explosionTimeline);
+            ScheduleHits(sequence, result, explosionTimeline, onGoalProgress);
             SlideInto(sequence, result.ComboMembers, tappedPosition, fallTimeline);
-            ScheduleRemovals(sequence, result, explosionTimeline, fallTimeline);
-            ScheduleCompletedGoals(sequence, result, explosionTimeline, completedGoals, onGoalCompleted);
+            ScheduleRemovals(sequence, result, explosionTimeline, fallTimeline, onGoalProgress);
             ScheduleExplosions(sequence, result, explosionTimeline, fallTimeline);
 
             // Only a combo with an explosive (a TNT) really explodes; rockets on their own just fly.
@@ -186,9 +186,11 @@ namespace BlastGame.Gameplay
 
         /// <summary>
         /// Items that were hit and survived react the moment the explosion reaches them.
-        /// If their look changed (a vase cracks, a chalice box door opens), their break effects play.
+        /// If their look changed (a vase cracks, a chalice box door opens), their break effects play,
+        /// and whatever they gave up toward their goal (e.g. chalices collected) is counted down right then.
         /// </summary>
-        private void ScheduleHits(Sequence sequence, TurnResult result, ExplosionTimeline explosionTimeline)
+        private void ScheduleHits(Sequence sequence, TurnResult result, ExplosionTimeline explosionTimeline,
+            Action<Type, int> onGoalProgress)
         {
             for (int i = 0; i < result.Hit.Count; i++)
             {
@@ -210,15 +212,19 @@ namespace BlastGame.Gameplay
                 {
                     if (view.OnHit(sprite))
                         _breakEffects.Play(particles, position, item.Size, cellSize.x, withStars);
+
+                    ReportGoalProgress(view, onGoalProgress);
                 });
             }
         }
 
         /// <summary>
         /// Removed items vanish the moment the explosion reaches them, and their break effects take their place in the same instant.
-        /// Their cells are marked as emptied at that moment, so the items above can follow right after.
+        /// A removed obstacle is counted down toward its goal right then. Their cells are marked as emptied at that moment,
+        /// so the items above can follow right after.
         /// </summary>
-        private void ScheduleRemovals(Sequence sequence, TurnResult result, ExplosionTimeline explosionTimeline, FallTimeline fallTimeline)
+        private void ScheduleRemovals(Sequence sequence, TurnResult result, ExplosionTimeline explosionTimeline, FallTimeline fallTimeline,
+            Action<Type, int> onGoalProgress)
         {
             for (int i = 0; i < result.Removed.Count; i++)
             {
@@ -237,6 +243,7 @@ namespace BlastGame.Gameplay
 
                 sequence.InsertCallback(popTime, () =>
                 {
+                    ReportGoalProgress(view, onGoalProgress);
                     view.Remove();
                     _breakEffects.Play(particles, position, item.Size, cellSize.x, withStars);
                 });
@@ -245,29 +252,13 @@ namespace BlastGame.Gameplay
             }
         }
 
-        /// <summary>
-        /// A goal can only be completed by its last obstacle breaking (a vase or stone breaks; a chalice box breaks when its
-        /// last chalice is collected), so every obstacle of a goal completed this turn breaks this turn. Its completion is
-        /// shown the moment the last of them breaks on screen.
-        /// </summary>
-        private static void ScheduleCompletedGoals(Sequence sequence, TurnResult result, ExplosionTimeline explosionTimeline,
-            IReadOnlyList<Goal> completedGoals, Action<Goal> onGoalCompleted)
+        /// <summary>Passes on whatever 'view' has just done toward its goal (a vase broke, chalices were collected), if anything.</summary>
+        private static void ReportGoalProgress(ItemView view, Action<Type, int> onGoalProgress)
         {
-            for (int g = 0; g < completedGoals.Count; g++)
-            {
-                Goal goal = completedGoals[g];
-                float lastBreakTime = 0f;
+            int progress = view.TakeGoalProgress();
 
-                for (int i = 0; i < result.Removed.Count; i++)
-                {
-                    Item item = result.Removed[i];
-
-                    if (item.GetType() == goal.ObstacleType)
-                        lastBreakTime = Mathf.Max(lastBreakTime, explosionTimeline.GetReachTime(item.Position, item.Size));
-                }
-
-                sequence.InsertCallback(lastBreakTime, () => onGoalCompleted?.Invoke(goal));
-            }
+            if (progress > 0)
+                onGoalProgress?.Invoke(view.Item.GetType(), progress);
         }
 
         /// <summary>

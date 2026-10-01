@@ -36,6 +36,9 @@ namespace BlastGame.Gameplay
         // A hint may be on screen instead for a while; it never changes this.
         private Sprite _look;
 
+        // How much of its level goal the item counted for when the player last saw it change (see TakeGoalProgress).
+        private int _shownGoalAmount;
+
         public Item Item { get; private set; }
 
         /// <summary>The item's own sprite renderer, for subclasses that draw extra sprites relative to it.</summary>
@@ -67,6 +70,7 @@ namespace BlastGame.Gameplay
             Item = item;
             _look = sprite;
             _spriteRenderer.sprite = sprite;
+            _shownGoalAmount = GetGoalAmount();
 
             // Scale the sprite so its width matches the cells it covers.
             float scale = width / sprite.bounds.size.x;
@@ -103,6 +107,19 @@ namespace BlastGame.Gameplay
 
             ReactToHit(lookChanged);
             return lookChanged;
+        }
+
+        /// <summary>
+        /// How much the item has done toward its level goal since the player last saw it change: 1 for a vase or stone that
+        /// just broke, the number of chalices a chalice box just gave up, 0 for anything else. Call it the moment that
+        /// change is shown on screen; from then on it counts as seen.
+        /// </summary>
+        public int TakeGoalProgress()
+        {
+            int goalAmount = GetGoalAmount();
+            int progress = _shownGoalAmount - goalAmount;
+            _shownGoalAmount = goalAmount;
+            return progress;
         }
 
         /// <summary>
@@ -164,6 +181,12 @@ namespace BlastGame.Gameplay
         {
             if (lookChanged)
                 PlayShake();
+        }
+
+        /// <summary>How much of its level goal the item counts for right now: an obstacle's goal amount until it is destroyed.</summary>
+        private int GetGoalAmount()
+        {
+            return Item is Obstacle obstacle && !obstacle.IsDestroyed ? obstacle.GoalAmount : 0;
         }
 
         /// <summary>

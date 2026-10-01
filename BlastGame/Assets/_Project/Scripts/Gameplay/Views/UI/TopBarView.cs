@@ -56,17 +56,23 @@ namespace BlastGame.Gameplay
             movesText.transform.DOPunchScale(Vector3.one * BumpStrength, BumpDuration, BumpVibrato, BumpElasticity);
         }
 
-        /// <summary>Shows a goal as done right away, with its check mark (the moment its last obstacle breaks on screen).</summary>
-        public void ShowGoalCompleted(Goal goal)
+        /// <summary>
+        /// Counts the goal for this obstacle type down by 'amount' right away (the moment its obstacles break on screen);
+        /// its check mark drops in the moment it reaches zero. Obstacles that aren't a goal of this level are ignored.
+        /// </summary>
+        public void CountDownGoal(System.Type obstacleType, int amount)
         {
             for (int i = 0; i < _goalViews.Count; i++)
             {
-                if (_goalViews[i].Shows(goal))
-                    _goalViews[i].ShowCompleted();
+                if (_goalViews[i].Counts(obstacleType))
+                    _goalViews[i].CountDown(amount);
             }
         }
 
-        /// <summary>Once the board has settled, each goal view shows its goal's current count (bumping only if it changed).</summary>
+        /// <summary>
+        /// Once the board has settled, each goal view shows its goal's exact count. The live count-down normally shows it
+        /// already, so this only corrects a goal that is off (bumping only if it changed).
+        /// </summary>
         public void RefreshGoals()
         {
             for (int i = 0; i < _goalViews.Count; i++)

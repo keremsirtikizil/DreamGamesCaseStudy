@@ -79,16 +79,19 @@ namespace BlastGame.Gameplay
             _session.SpendMove();
             topBar.RefreshMoves();
 
-            // The board is already in its final state, so the goals and the outcome are known now. A goal this turn
-            // completes shows its check mark the moment its last obstacle breaks on screen; everything else waits
-            // until the board has settled.
-            IReadOnlyList<Goal> completedGoals = _session.EndTurn();
+            // The board is already in its final state, so the goals and the outcome are known now. On screen, each goal
+            // counts down the moment its obstacles break (its check mark drops in when it reaches zero); the level only
+            // ends once the board has settled.
+            _session.EndTurn();
 
             _isAnimating = true;
-            boardView.PlayTurn(result, completedGoals, topBar.ShowGoalCompleted, OnTurnAnimated);
+            boardView.PlayTurn(result, topBar.CountDownGoal, OnTurnAnimated);
         }
 
-        /// <summary>The board has settled: the goals show their new counts, and the level ends if it has been won or lost.</summary>
+        /// <summary>
+        /// The board has settled: the goals show their exact counts (normally already shown live), and the level ends
+        /// if it has been won or lost.
+        /// </summary>
         private void OnTurnAnimated()
         {
             _isAnimating = false;

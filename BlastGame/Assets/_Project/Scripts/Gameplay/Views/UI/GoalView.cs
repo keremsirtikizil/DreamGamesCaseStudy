@@ -6,9 +6,9 @@ using UnityEngine.UI;
 namespace BlastGame.Gameplay
 {
     /// <summary>
-    /// One goal in the top bar: an icon and how many are left. When the goal is done, the count gives way to a check mark
-    /// that drops onto the icon as if falling toward the screen; the moment it lands, its rim shines white and tiny
-    /// bright stars pop out around it.
+    /// One goal in the top bar: an icon and how many are left, counting down the moment its obstacles break on screen.
+    /// When it reaches zero, the count gives way to a check mark that drops onto the icon as if falling toward the screen;
+    /// the moment it lands, a white rim shines around it and bright stars pop out.
     /// </summary>
     public class GoalView : MonoBehaviour
     {
@@ -36,14 +36,14 @@ namespace BlastGame.Gameplay
         [SerializeField] private CanvasGroup checkShine;
 
         [Tooltip("How far the white rim spreads around the check mark, compared to its size.")]
-        [SerializeField] private float checkShineScale = 1.25f;
+        [SerializeField] private float checkShineScale = 1.45f;
 
         [Tooltip("How long the rim shines, in seconds.")]
-        [SerializeField] private float checkShineDuration = 0.25f;
+        [SerializeField] private float checkShineDuration = 0.3f;
 
         [Tooltip("Tiny bright stars that pop out around the check mark as it lands. Distance and sizes are in check mark widths.")]
         [SerializeField] private UISparkleBurst checkStars =
-            new UISparkleBurst(Color.white, 6, 0.7f, new Vector2(0.12f, 0.22f), new Vector2(0.18f, 0.3f));
+            new UISparkleBurst(Color.white, 14, 0.85f, new Vector2(0.12f, 0.22f), new Vector2(0.18f, 0.3f));
 
         private Goal _goal;
         private int _shownRemaining;
@@ -63,21 +63,24 @@ namespace BlastGame.Gameplay
             UpdateDisplay();
         }
 
-        /// <summary>Whether this view shows this goal.</summary>
-        public bool Shows(Goal goal)
+        /// <summary>Whether this view counts obstacles of this type.</summary>
+        public bool Counts(System.Type obstacleType)
         {
-            return _goal == goal;
-        }
-
-        /// <summary>The goal has just been finished on screen (its last obstacle broke): the check mark drops in right away.</summary>
-        public void ShowCompleted()
-        {
-            ShowRemaining(0);
+            return _goal.ObstacleType == obstacleType;
         }
 
         /// <summary>
-        /// Shows the goal's current count once the board has settled, with a small bump if it changed.
-        /// A goal that already shows its check mark is left as it is.
+        /// Counts down by 'amount' right away (obstacles of its type just broke on screen), with a small bump;
+        /// the moment it reaches zero, the check mark drops in instead.
+        /// </summary>
+        public void CountDown(int amount)
+        {
+            ShowRemaining(Mathf.Max(0, _shownRemaining - amount));
+        }
+
+        /// <summary>
+        /// Once the board has settled: shows the goal's exact count. The live count-down normally shows it already,
+        /// so usually nothing happens. A goal that already shows its check mark is left as it is.
         /// </summary>
         public void Refresh()
         {
@@ -137,7 +140,7 @@ namespace BlastGame.Gameplay
             drop.AppendCallback(OnCheckMarkLanded);
         }
 
-        /// <summary>At the moment of landing: the white rim shines while tiny stars spread out from the check mark.</summary>
+        /// <summary>At the moment of landing: the white rim shines while the stars spread out from the check mark.</summary>
         private void OnCheckMarkLanded()
         {
             PlayCheckShine();
@@ -147,8 +150,8 @@ namespace BlastGame.Gameplay
         }
 
         /// <summary>
-        /// The white copy of the check mark's shape behind it flashes and grows a little, so a white rim shines
-        /// around the check mark for a moment and fades.
+        /// The white copy of the check mark's shape behind it flashes and grows, so a white rim shines around the
+        /// check mark for a moment and fades.
         /// </summary>
         private void PlayCheckShine()
         {
