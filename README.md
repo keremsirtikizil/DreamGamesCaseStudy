@@ -5,24 +5,35 @@ Clear every obstacle within the move limit by blasting cube groups and using roc
 
 ## How to run
 
-1. Open the `BlastGame` folder with Unity **6000.3.10f1**.
-2. Open `Assets/_Project/Scenes/MainScene.unity`.
+1. In Unity Hub, add the `BlastGame` folder and open it with Unity **6000.3.10f1**.
+2. **MainScene** opens by itself the first time (a small editor script does this when no scene is open).
+   If another scene is open, open `Assets/_Project/Scenes/MainScene.unity`.
 3. Set the Game view to a **portrait 9:16** resolution (e.g. 1080×1920).
 4. Press Play and tap the **Level** button.
 
-**Editor menus** (menu bar → **BlastGame**):
+## Progress and levels
+
+- The game starts at **Level 1**. Every win moves the Level button on to the next level; after the last level
+  (level 10) it shows **Finished** and can no longer be pressed.
+- Progress is saved on the machine with PlayerPrefs, so it survives restarting Unity. It is not stored in the project,
+  so a fresh copy on a new machine always starts at Level 1.
+- Opening `LevelScene` and pressing Play plays the current level directly.
+
+## Editor menus
+
+All under the **BlastGame** menu in the menu bar. They can be used any time, but set the level **before** pressing Play,
+because the Level button reads it when MainScene loads.
 
 | Menu | What it does |
 |---|---|
-| Set Last Played Level... | Pick the level the Level button opens (one past the last level shows "Finished"). |
-| Reset Progress | Back to level 1. |
-| Debug → Print Current Level Board | Logs the current level's board as text. |
-| Debug → Validate All Levels | Builds every level file and reports problems. |
+| **Set Last Played Level...** | Opens a small window with a **Level** slider from 1 to 11. Pick a level and press **Apply**: the Level button now opens that level. **11** (one past the last level) marks every level as finished, so the button shows **Finished**. |
+| **Reset Progress** | Sets the progress back to **Level 1**. |
+| **Debug → Print Current Level Board** | Logs the current level's starting board in the Console, top row first, using the level file codes (`r g b y` cubes, `hro vro t` special items, `s v` obstacles, `cb` chalice box, `.` empty). Random (`rand`) cubes show the colour they got. |
+| **Debug → Validate All Levels** | Builds all 10 level files and logs `Validated 10 levels: 10 OK, 0 failed`, or the problem with any level that doesn't build. |
 
 ## What's in the game
 
 - **MainScene:** an area background and the Level button (`Level N`, or `Finished` after the last level).
-  Progress is saved with PlayerPrefs, so it survives restarting Unity.
 - **LevelScene:** a 6–10 × 6–10 grid, four cube colours, groups of 2+ blast, items fall straight down and new cubes
   drop in from the top. A move is spent per valid tap.
 - **Special items:** a group of 4–5 merges into a random horizontal/vertical **rocket**, 6+ into a **TNT**, on the
@@ -121,6 +132,7 @@ animate) and a small **controller** that connects them.
 | `SceneLoader`, `Services` | Scene switching; static access to shared services. |
 | `LevelButton`, `ButtonPressEffect` | MainScene's Level button; the squash effect on buttons. |
 | `BoardDebugMenu`, `LevelProgressWindow` | The editor menus above. |
+| `MainSceneOnStartup` | Editor only: opens MainScene when the project starts with no scene open (e.g. a fresh clone). |
 
 ## File structure
 
@@ -138,7 +150,7 @@ BlastGame/Assets/_Project
     ├── Levels/           LevelData, LevelRepository
     ├── Progress/         PlayerProgress
     ├── UI/               LevelButton, ButtonPressEffect
-    ├── Editor/           editor menus
+    ├── Editor/           editor menus, MainScene on startup
     └── Gameplay/
         ├── LevelController.cs, BoardInput.cs
         ├── Board/        board model and turn resolution
