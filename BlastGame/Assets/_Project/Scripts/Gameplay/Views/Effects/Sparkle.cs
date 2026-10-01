@@ -5,8 +5,8 @@ namespace BlastGame.Gameplay
 {
     /// <summary>
     /// Settings for a twinkling star: it pops up with a little bounce, can drift a bit, and fades away,
-    /// either all through its life or only at the very end.
-    /// Rockets leave them along their trail and behind their flame; breaks burst tiny ones from the item's centre.
+    /// either all through its life or only at the very end. Stars can also be played as a burst around a point.
+    /// Rockets leave them along their trail and behind their flame; breaks and new rockets burst them from their centre.
     /// A sparkle without a sprite is simply skipped.
     /// </summary>
     [System.Serializable]
@@ -17,6 +17,11 @@ namespace BlastGame.Gameplay
 
         // A fade portion of 1: the star fades out all through its life.
         private const float FadeWholeLife = 1f;
+
+        // A burst sends its stars out evenly around its centre, each turned a little off its even direction (radians),
+        // and each flies at least this share of the burst's reach.
+        private const float BurstAngleJitter = 0.3f;
+        private const float BurstMinReachShare = 0.5f;
 
         [SerializeField] private Sprite sprite;
         [SerializeField] private Color color = Color.white;
@@ -79,6 +84,23 @@ namespace BlastGame.Gameplay
                 .SetEase(Ease.InQuad)
                 .SetLink(starObject)
                 .OnComplete(() => Object.Destroy(starObject));
+        }
+
+        /// <summary>
+        /// Bursts 'count' stars evenly all around 'center' under 'parent': each flies out up to 'reach' (parent units)
+        /// while it twinkles and fades.
+        /// </summary>
+        /// <param name="cellWidth">Width of one board cell; the stars' size is given in cells.</param>
+        public void PlayBurst(Transform parent, Vector3 center, int count, float reach, float cellWidth, int sortingOrder)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float angle = i * Mathf.PI * 2f / count + Random.Range(-BurstAngleJitter, BurstAngleJitter);
+                Vector3 direction = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
+                Vector3 drift = direction * (reach * Random.Range(BurstMinReachShare, 1f));
+
+                Play(parent, center, drift, cellWidth, sortingOrder);
+            }
         }
     }
 }

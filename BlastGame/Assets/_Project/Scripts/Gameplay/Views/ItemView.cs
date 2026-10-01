@@ -143,8 +143,12 @@ namespace BlastGame.Gameplay
                 .OnComplete(() => Destroy(gameObject));
         }
 
-        /// <summary>Starts invisible and pops up to full size (used when a special item is created).</summary>
-        public Tween PlayAppear()
+        /// <summary>
+        /// Starts invisible and pops up to full size (used when a merge creates a special item); takes AppearDuration.
+        /// Subclasses can add their own moment of creation (e.g. a new rocket spins its middle and shines), but the
+        /// returned tween must still take AppearDuration, because the board times the rest of the turn by it.
+        /// </summary>
+        public virtual Tween PlayAppear()
         {
             transform.localScale = Vector3.zero;
 

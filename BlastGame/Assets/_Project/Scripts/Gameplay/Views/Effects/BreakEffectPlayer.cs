@@ -19,12 +19,6 @@ namespace BlastGame.Gameplay
         // Fragments start slightly tilted (degrees).
         private const float MaxStartTilt = 20f;
 
-        // Stars burst out evenly around the centre, each turned a little off its even direction (radians).
-        private const float StarAngleJitter = 0.3f;
-
-        // The shortest a star flies, as a share of starReach.
-        private const float StarMinReachShare = 0.5f;
-
         [Tooltip("A ring at the centre of every break, under the fragments. It starts small and grows. " +
                  "Sizes are relative to the item's width.")]
         [SerializeField] private ExpandingSprite puff =
@@ -93,14 +87,7 @@ namespace BlastGame.Gameplay
             int count = starsPerCell * itemSize.x * itemSize.y;
             float reach = starReach * itemSize.x * cellWidth;
 
-            for (int i = 0; i < count; i++)
-            {
-                float angle = i * Mathf.PI * 2f / count + Random.Range(-StarAngleJitter, StarAngleJitter);
-                Vector3 direction = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
-                Vector3 drift = direction * (reach * Random.Range(StarMinReachShare, 1f));
-
-                star.Play(transform, center, drift, cellWidth, BoardSortingOrders.BreakStars);
-            }
+            star.PlayBurst(transform, center, count, reach, cellWidth, BoardSortingOrders.BreakStars);
         }
 
         /// <summary>A point inside the item's area, so fragments don't all start from its exact center.</summary>
