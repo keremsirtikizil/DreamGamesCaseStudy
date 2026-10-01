@@ -14,18 +14,19 @@ namespace BlastGame.Gameplay
         // a 1-cell drop takes about 0.28 s, 2 cells 0.4 s, 8 cells 0.8 s. Lower = slower falls.
         private const float FallGravity = 25f;
 
-        // A small wobble when a hit changes the item's look (e.g. a vase cracks): it tilts this many degrees to one side,
-        // then swings back and forth a few times while it settles. Its size never changes.
-        private const float HitWobbleAngle = 10f;
-        private const float HitWobbleDuration = 0.35f;
-        private const int HitWobbleVibrato = 5;
+        // When a hit changes the item's look (e.g. a vase cracks), it gives a quick little shake on its base, through these
+        // tilts in turn (degrees; positive = to the left): left, right, a little left, upright again.
+        private static readonly float[] HitShakeTilts = { 4f, -4f, 1.5f, 0f };
+
+        // How long each of those tilts takes, in seconds.
+        private const float HitShakeStepDuration = 0.05f;
 
         // A small squash when a falling item lands, relative to its size.
         private const float LandingSquashSize = 0.1f;
         private const float LandingSquashDuration = 0.2f;
         private const int LandingSquashVibrato = 4;
 
-        // How far a wobble or squash springs back past its resting state (DOTween punch elasticity, 0 to 1).
+        // How far a squash springs back past its resting size (DOTween punch elasticity, 0 to 1).
         private const float PunchElasticity = 0.5f;
 
         private SpriteRenderer _spriteRenderer;
@@ -136,6 +137,8 @@ namespace BlastGame.Gameplay
         /// <summary>
         /// Falls 'cells' cells to a new position under gravity: it starts at rest and speeds up evenly, so a longer drop
         /// takes longer but not proportionally. Then it squashes a little on landing.
+        /// Falls are always straight down, so only its height moves; its sideways position stays free (a cracked vase
+        /// may still be shaking on its base while it falls).
         /// </summary>
         public Tween PlayFall(Vector3 targetLocalPosition, int cells)
         {
@@ -147,27 +150,62 @@ namespace BlastGame.Gameplay
             Vector3 squash = new Vector3(_baseScale.x * LandingSquashSize, -_baseScale.y * LandingSquashSize, 0f);
 
             Sequence sequence = DOTween.Sequence();
-            sequence.Append(transform.DOLocalMove(targetLocalPosition, duration).SetEase(Ease.InQuad));
+            sequence.Append(transform.DOLocalMoveY(targetLocalPosition.y, duration).SetEase(Ease.InQuad));
             sequence.Append(transform.DOPunchScale(squash, LandingSquashDuration, LandingSquashVibrato, PunchElasticity));
             return sequence;
         }
 
         /// <summary>
         /// How the view reacts to a hit it survived, right after its new look is shown. By default, only when the look
-        /// changed (in practice a vase cracking: other plain items never survive a hit with a new look) it wobbles a little:
-        /// it tilts to one side and swings back and forth while it settles, without changing size. Only its rotation
-        /// moves, so it can start falling while it wobbles. Subclasses with a reaction of their own replace this.
+        /// changed (in practice a vase cracking: other plain items never survive a hit with a new look) it shakes on its
+        /// base (see PlayShake). Subclasses with a reaction of their own replace this.
         /// </summary>
         protected virtual void ReactToHit(bool lookChanged)
         {
-            if (!lookChanged)
-                return;
+            if (lookChanged)
+                PlayShake();
+        }
 
-            // Finish any wobble still going, so this one starts from rest.
+        /// <summary>
+        /// A quick little shake on its base, like something standing on the board that got knocked: it tips left, right,
+        /// a little left again, and stands upright, turning around the middle of its bottom edge. Only its rotation and
+        /// sideways position move, so it can be falling at the same time.
+        /// </summary>
+        private void PlayShake()
+        {
+            // Finish any shake still going, so this one starts upright and in place.
             transform.DOComplete();
 
-            float tilt = (Random.value < 0.5f ? -1f : 1f) * HitWobbleAngle;
-            transform.DOPunchRotation(new Vector3(0f, 0f, tilt), HitWobbleDuration, HitWobbleVibrato, PunchElasticity);
+            float restX = transform.localPosition.x;
+
+            // From its centre down to its bottom edge, where it stands.
+            float baseDistance = _spriteRenderer.sprite.bounds.extents.y * _baseScale.y;
+
+            // Targeted at the transform, so OnDestroy's DOKill stops it and DOComplete above can finish it.
+            Sequence shake = DOTween.Sequence().SetTarget(transform);
+            float tilt = 0f;
+
+            for (int i = 0; i < HitShakeTilts.Length; i++)
+            {
+                shake.Append(DOVirtual.Float(tilt, HitShakeTilts[i], HitShakeStepDuration,
+                        angle => TiltOnBase(angle, restX, baseDistance))
+                    .SetEase(Ease.InOutSine));
+                tilt = HitShakeTilts[i];
+            }
+        }
+
+        /// <summary>
+        /// Tilts it by 'angle' degrees (positive = to the left) around the middle of its bottom edge instead of its centre.
+        /// For its bottom to stay put, its centre moves sideways with the tilt. (It also dips by a hair, too little to see
+        /// at these angles, so its height is left to any fall.)
+        /// </summary>
+        private void TiltOnBase(float angle, float restX, float baseDistance)
+        {
+            transform.localRotation = Quaternion.Euler(0f, 0f, angle);
+
+            Vector3 position = transform.localPosition;
+            position.x = restX - baseDistance * Mathf.Sin(angle * Mathf.Deg2Rad);
+            transform.localPosition = position;
         }
 
         /// <summary>Higher rows are drawn on top, so each cube's 3D bottom edge overlaps the cube below it.</summary>
